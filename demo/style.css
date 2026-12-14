@@ -324,7 +324,7 @@ output {
   color: #9a3106;
 }
 #install {
-  margin: clamp(68px, 10vh, 130px) auto 80px;
+  margin: clamp(68px, 10vh, 130px) auto 0;
   width: min(100%, 760px);
   border-top: 1px solid var(--border);
   padding-top: 64px;
@@ -385,6 +385,25 @@ code b {
 }
 .snippet [role='status'] {
   @apply sr-only;
+}
+.snippet:has(+ nav) {
+  margin-bottom: 24px;
+}
+footer {
+  margin: 18px auto 48px;
+  text-align: center;
+  color: #625b50;
+  font-size: 16px;
+}
+footer a {
+  color: var(--foreground);
+  font-weight: 600;
+  text-decoration: underline var(--input);
+  text-underline-offset: 3px;
+}
+footer a:is(:hover, :focus-visible) {
+  color: var(--ring);
+  text-decoration-color: currentColor;
 }
 @media (max-height: 800px) and (min-width: 746px) {
   header {
