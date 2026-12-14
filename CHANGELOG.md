@@ -4,6 +4,7 @@
 
 ### Changed
 
+- The demo starts with Cherry MX Black ABS, matching Classy.
 - Cloudflare now builds and deploys the demo on pushes to `main`.
 
 - The demo holds Shift for the initial C and uses compact copy icons for both code snippets.

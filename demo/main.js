@@ -4,7 +4,8 @@ const $ = (selector) => document.querySelector(selector)
 const select = $('select')
 const preview = $('#preview')
 const status = $('output')
-const sound = clackety({ volume: 0.55, stereo: 0.6 })
+let current = select.querySelector('option[selected]').value
+const sound = clackety({ switch: current, volume: 0.55, stereo: 0.6 })
 const keys = new Map()
 const held = new Map()
 const started = new Map()
@@ -30,7 +31,6 @@ function keycap(code, legend) {
   cap.append(face)
   return cap
 }
-let current = 'novelkeys-cream'
 let generation = 0
 
 const letters = (row) => [...row].map((letter) => ['Key' + letter, letter])

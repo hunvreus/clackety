@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { switches } from '../dist/index.js'
 
+const defaultSwitch = 'cherry-mx-black-abs'
 const site = 'https://clackety.hunvreus.workers.dev/'
 const repo = 'https://github.com/hunvreus/clackety'
 const npm = 'https://www.npmjs.com/package/clackety'
@@ -54,11 +55,15 @@ export default function metadata() {
   return {
     name: 'clackety-metadata',
     transformIndexHtml(html) {
-      const options = switches.map((id) => `<option value="${id}">${label(id)}</option>`).join('')
+      if (!switches.includes(defaultSwitch)) throw new Error('Missing demo switch: ' + defaultSwitch)
+      const options = switches
+        .map((id) => `<option value="${id}"${id === defaultSwitch ? ' selected' : ''}>${label(id)}</option>`)
+        .join('')
       return {
         html: html
           .replace('<!-- title -->', title)
           .replace('<!-- count -->', String(switches.length))
+          .replace('<!-- default-switch -->', defaultSwitch)
           .replace('<!-- switches -->', options),
         tags: [
           { tag: 'link', attrs: { rel: 'canonical', href: site } },
