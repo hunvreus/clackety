@@ -5,81 +5,96 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="Try ten mechanical keyboard sounds in your browser. Add Clackety to any JavaScript or TypeScript project."
+      content="Play ten mechanical keyboard switches in your browser. Bring their sounds to any JavaScript or TypeScript app with Clackety."
     />
+    <meta name="theme-color" content="#f6f1e7" />
     <title>Clackety — Mechanical keyboard sounds for the web</title>
+    <link rel="icon" href="/mark.svg" />
+    <link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/plex-mono.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="./style.css" />
-    <link
-      rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%23e54e0b'/%3E%3Ctext x='9' y='30' font-size='28' fill='white' font-weight='bold'%3EC%3C/text%3E%3C/svg%3E"
-    />
   </head>
   <body>
     <header>
-      <a class="mark" href="https://github.com/hunvreus/clackety/releases/tag/v0.1.0"
-        ><i></i> v0.1.0</a
-      >
+      <div class="brand">
+        <h1><img src="/mark.svg" alt="" width="62" height="62" />Clackety</h1>
+        <p>Mechanical keyboard sounds for the web.</p>
+      </div>
       <nav>
-        <a href="#install">Get started ↓</a
-        ><a href="https://github.com/hunvreus/clackety">GitHub ↗</a>
+        <a href="https://github.com/hunvreus/clackety"
+          >GitHub <svg viewBox="0 0 20 20"><path d="M5 15 15 5M5 5h10v10" /></svg
+        ></a>
+        <a href="#install"
+          >Install <svg viewBox="0 0 20 20"><path d="M10 3v14m-6-6 6 6 6-6" /></svg
+        ></a>
       </nav>
     </header>
     <main>
-      <h1>Clackety<span>.</span></h1>
-      <p>Mechanical keyboard sounds for the web.</p>
-      <div class="paper">
-        <textarea
-          rows="1"
-          aria-label="Try typing"
-          placeholder="Type here or tap the keys below"
-          spellcheck="false"
-          autocomplete="off"
-          autocapitalize="off"
-        ></textarea>
-        <button id="clear" hidden>Clear</button>
-      </div>
-      <section class="board" aria-label="Interactive keyboard">
-        <div id="keys"></div>
-        <i></i>
-      </section>
-      <div class="controls">
-        <label
-          >Switch
-          <select aria-label="Switch"></select
-        ></label>
-        <div class="volume">
-          <button id="mute" aria-label="Mute sound">
-            <svg
-              viewBox="0 0 24 24"
-              width="20"
-              height="20"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-            >
-              <path d="M3 9h4l5-4v14l-5-4H3Z" fill="currentColor" />
-              <path id="waves" d="M16 8q4 4 0 8m3-11q7 7 0 14" />
-            </svg>
-          </button>
-          <input type="range" aria-label="Volume" value="55" />
+      <section class="tester" aria-label="Keyboard demo">
+        <div class="paper">
+          <textarea
+            rows="1"
+            aria-label="Try typing"
+            placeholder="Type here or tap the keys below"
+            spellcheck="false"
+            autocomplete="off"
+            autocapitalize="off"
+          ></textarea>
+          <button id="clear" hidden>Clear <kbd>esc</kbd></button>
         </div>
-        <button id="preview">▶ &nbsp;Play sample</button>
-      </div>
-      <output role="status"></output>
+        <div class="board" role="group" aria-label="Interactive keyboard">
+          <div id="keys"></div>
+          <div class="badge" aria-hidden="true"><i></i><i></i><i></i></div>
+        </div>
+        <div class="controls">
+          <div class="picker">
+            <label for="switch">Switch</label>
+            <div class="group">
+              <div class="select">
+                <select id="switch"></select>
+                <svg viewBox="0 0 20 20"><path d="m5 8 5 5 5-5" /></svg>
+              </div>
+              <button id="prev" aria-label="Previous switch">
+                <svg viewBox="0 0 20 20"><path d="m12 5-5 5 5 5" /></svg>
+              </button>
+              <button id="next" aria-label="Next switch">
+                <svg viewBox="0 0 20 20"><path d="m8 5 5 5-5 5" /></svg>
+              </button>
+            </div>
+          </div>
+          <div class="volume">
+            <button id="mute" aria-label="Mute sound">
+              <svg viewBox="0 0 24 24">
+                <path d="M3 9h4l5-4v14l-5-4H3Z" fill="currentColor" />
+                <path id="waves" d="M16 8q4 4 0 8m3-11q7 7 0 14" />
+              </svg>
+            </button>
+            <input type="range" aria-label="Volume" value="55" />
+            <span id="percent">55%</span>
+          </div>
+          <button id="preview">
+            <svg viewBox="0 0 20 20"><path d="M5 3.5v13l11-6.5Z" fill="currentColor" /></svg
+            ><span>Play sample</span>
+          </button>
+          <output role="status"></output>
+        </div>
+      </section>
       <section id="install">
-        <h2>Get started<span>.</span></h2>
-        <p>Install the GitHub release in your JavaScript or TypeScript project.</p>
+        <div class="intro">
+          <h2>Install</h2>
+          <a href="https://github.com/hunvreus/clackety/releases/tag/v0.1.0">v0.1.0 ↗</a>
+        </div>
+        <p>Install the prebuilt package from GitHub. No runtime dependencies.</p>
         <div class="snippet">
           <pre><code>npm install https://github.com/hunvreus/clackety/releases/download/v0.1.0/clackety-0.1.0.tgz</code></pre>
           <button>Copy</button>
         </div>
-        <p>Enable sound from a click or tap. This example uses your selected switch.</p>
+        <p>Enable audio on a click or tap. Try a different switch above to update this example.</p>
         <div class="snippet">
-          <pre><code>import { clackety } from 'clackety'
+          <pre><code><b>import</b> { clackety } <b>from</b> <em>'clackety'</em>
 
-const keyboard = clackety({ switch: '<span id="chosen">novelkeys-cream</span>' })
-document.querySelector('button').addEventListener('click', () => {
+<b>const</b> keyboard = clackety({ switch: <em>'<span id="chosen">novelkeys-cream</span>'</em> })
+document.querySelector(<em>'button'</em>).addEventListener(<em>'click'</em>, () => {
   keyboard.enable()
 })</code></pre>
           <button>Copy</button>
@@ -88,7 +103,7 @@ document.querySelector('button').addEventListener('click', () => {
           Pass a <code>target</code> to limit playback to one editor. Call
           <code>keyboard.destroy()</code> when you’re done.
         </p>
-        <a href="https://github.com/hunvreus/clackety#options">Explore the API ↗</a>
+        <a href="https://github.com/hunvreus/clackety#options">Read the API docs ↗</a>
       </section>
     </main>
     <footer>

@@ -19,7 +19,7 @@
     "build": "node scripts/packs.js && tsc",
     "typecheck": "node scripts/packs.js && tsc --noEmit",
     "test": "pnpm build && node --test tests/*.test.js",
-    "demo": "pnpm build && vite --open /demo/",
+    "demo": "pnpm build && vite demo --open",
     "build:demo": "pnpm build && vite build demo --outDir ../site-dist --emptyOutDir",
     "prepack": "pnpm build",
     "prepublishOnly": "pnpm test"

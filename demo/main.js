@@ -10,6 +10,29 @@ const status = $('output')
 const sound = clackety({ volume: 0.55, stereo: 0.6 })
 const keys = new Map()
 const held = new Map()
+const started = new Map()
+const returning = new Map()
+const paths = {
+  Enter: 'M17 4v8H3m5-5-5 5 5 5',
+  Backspace: 'M7 4H18V16H7L1.5 10ZM10 8l4 4m0-4-4 4',
+  ArrowLeft: 'M17 10H3m6-6-6 6 6 6',
+  ArrowRight: 'M3 10h14m-6-6 6 6-6 6',
+  ArrowUp: 'M10 17V3m-6 6 6-6 6 6',
+  ArrowDown: 'M10 3v14m-6-6 6 6 6-6',
+  Meta: 'M7 7H4.5a2.5 2.5 0 1 1 2.5-2.5v11A2.5 2.5 0 1 1 4.5 13h11A2.5 2.5 0 1 1 13 15.5v-11A2.5 2.5 0 1 1 15.5 7Z',
+}
+
+function keycap(code, legend) {
+  const cap = document.createElement('span')
+  cap.className = 'cap'
+  const face = document.createElement('span')
+  face.className = 'face'
+  const path = paths[code.startsWith('Meta') ? 'Meta' : code]
+  if (path) face.innerHTML = `<svg aria-hidden="true" viewBox="0 0 20 20"><path d="${path}"/></svg>`
+  else face.textContent = legend
+  cap.append(face)
+  return cap
+}
 let shift = false
 let caps = false
 let lastVolume = 55
@@ -68,6 +91,8 @@ function press(code, source) {
   const button = keys.get(code)
   if (!button || held.has(source)) return
   held.set(source, code)
+  clearTimeout(returning.get(code))
+  started.set(code, performance.now())
   button.classList.add('pressed')
   board.classList.add('lit')
   sound.play(code).catch(error)
@@ -77,7 +102,17 @@ function release(source) {
   const code = held.get(source)
   if (!code) return
   held.delete(source)
-  if (![...held.values()].includes(code)) keys.get(code).classList.remove('pressed')
+  // Very short taps can begin and end inside a single paint.
+  if (![...held.values()].includes(code)) {
+    const delay = Math.max(0, 62 - (performance.now() - started.get(code)))
+    returning.set(
+      code,
+      setTimeout(() => {
+        keys.get(code).classList.remove('pressed')
+        returning.delete(code)
+      }, delay),
+    )
+  }
   board.classList.toggle('lit', held.size > 0)
   sound.play(code, 'up').catch(error)
 }
@@ -131,8 +166,8 @@ for (const row of rows) {
       button.classList.add('mod')
     button.style.flex = width
     button.setAttribute('aria-label', code.startsWith('Key') ? legend : code)
-    button.append(document.createElement('span'))
-    button.firstChild.textContent = legend
+    if (code === 'KeyF' || code === 'KeyJ') button.dataset.home = ''
+    button.append(keycap(code, legend))
     keys.set(code, button)
     button.onpointerdown = (event) => {
       if (event.button !== 0) return
@@ -141,7 +176,10 @@ for (const row of rows) {
       press(code, event.pointerId)
       edit(code, legend)
     }
-    button.onlostpointercapture = (event) => release(event.pointerId)
+    button.onpointerup =
+      button.onpointercancel =
+      button.onlostpointercapture =
+        (event) => release(event.pointerId)
     button.onclick = (event) => {
       if (event.detail) return
       press(code, button)
@@ -154,9 +192,13 @@ for (const row of rows) {
 }
 
 document.addEventListener('keydown', (event) => {
-  if (event.isComposing || event.target.matches('select,input')) return
+  if (event.isComposing) return
+  if (event.target.matches('select,input')) return
   if (event.target.closest('button,a') && ['Space', 'Enter'].includes(event.code)) return
-  if (event.metaKey || event.ctrlKey || event.altKey) return
+  if (event.metaKey || event.ctrlKey || event.altKey) {
+    if (/^(Meta|Control|Alt)/.test(event.code)) press(event.code, event.code)
+    return
+  }
   if (
     event.target !== field &&
     (event.key.length === 1 || ['Enter', 'Backspace'].includes(event.code))
@@ -170,6 +212,8 @@ document.addEventListener('keydown', (event) => {
 document.addEventListener('keyup', (event) => release(event.code))
 window.addEventListener('blur', () => {
   held.clear()
+  for (const timer of returning.values()) clearTimeout(timer)
+  returning.clear()
   for (const button of keys.values()) button.classList.remove('pressed')
   board.classList.remove('lit')
 })
@@ -187,11 +231,23 @@ for (const id of switches) {
     ),
   )
 }
+// Keep native keyboard navigation, but let typing resume after a pointer selection.
+let pointerSelection = false
+select.onpointerdown = () => {
+  pointerSelection = true
+}
+select.onkeydown = () => {
+  pointerSelection = false
+}
+volume.onpointerup = () => volume.blur()
 select.value = current
 select.onchange = async () => {
+  if (pointerSelection) select.blur()
   const next = select.value
   const token = ++generation
-  status.textContent = 'Loading…'
+  status.textContent = ''
+  $('.select').classList.add('busy')
+  select.setAttribute('aria-busy', 'true')
   try {
     const loading = sound.setSwitch(next)
     const audition = sound.play('Enter')
@@ -206,30 +262,44 @@ select.onchange = async () => {
     sound.setSwitch(current).catch(error)
     error()
   } finally {
-    select.blur()
+    if (token === generation) {
+      $('.select').classList.remove('busy')
+      select.removeAttribute('aria-busy')
+    }
   }
 }
 
+function cycle(step) {
+  select.selectedIndex = (select.selectedIndex + step + switches.length) % switches.length
+  select.onchange()
+}
+$('#prev').onclick = () => cycle(-1)
+$('#next').onclick = () => cycle(1)
+
 volume.oninput = () => {
   const value = volume.valueAsNumber
+  volume.style.setProperty('--value', value + '%')
+  $('#percent').textContent = value + '%'
   sound.setVolume(value / 100)
   if (value) lastVolume = value
   $('#mute').setAttribute('aria-label', value ? 'Mute sound' : 'Unmute sound')
   $('#waves').setAttribute('d', value ? 'M16 8q4 4 0 8m3-11q7 7 0 14' : 'M16 9l6 6m0-6-6 6')
 }
-volume.onchange = () => volume.blur()
+
 $('#mute').onclick = () => {
   volume.value = volume.valueAsNumber ? 0 : lastVolume
   volume.oninput()
 }
 preview.onclick = async () => {
   preview.disabled = true
+  preview.lastElementChild.textContent = 'Playing…'
   for (const letter of 'CLACKETY') {
     press('Key' + letter, 'preview')
     await new Promise((resolve) => setTimeout(resolve, 85))
     release('preview')
     await new Promise((resolve) => setTimeout(resolve, 60))
   }
+  preview.lastElementChild.textContent = 'Play sample'
   preview.disabled = false
 }
 
