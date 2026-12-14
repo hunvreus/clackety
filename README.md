@@ -143,7 +143,7 @@ declarations to dist. Run `npm pack --dry-run` to review the release files.
 
 Run `pnpm build:demo` to generate the static site in `site-dist/`. Tailwind compiles the Basecoat controls at build time. The build generates the switch list, social metadata, sitemap, robots.txt, llms.txt and a Markdown guide from the catalog and README. Cloudflare serves static assets directly. The homepage Worker also serves the guide for requests that prefer `text/markdown`.
 
-Cloudflare Workers Builds deploys the [demo](https://clackety.hunvreus.workers.dev/) on pushes to `main`. Publishing to npm and creating GitHub releases are separate manual steps.
+Cloudflare Workers Builds deploys the [demo](https://clackety.hunvreus.workers.dev/) on pushes to `main`. Preview builds are disabled. Publishing to npm and creating GitHub releases are separate manual steps.
 
 ## License
 
