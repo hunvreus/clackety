@@ -1,0 +1,31 @@
+{
+  "name": "clackety",
+  "version": "0.1.0",
+  "description": "Mechanical keyboard sounds for the web, with lazy-loaded switches and no runtime dependencies.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "files": ["dist", "NOTICE.md"],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "types": "./dist/index.d.ts",
+  "keywords": ["keyboard", "typing", "sound", "web-audio", "typescript"],
+  "scripts": {
+    "build": "node scripts/packs.js && tsc",
+    "typecheck": "node scripts/packs.js && tsc --noEmit",
+    "test": "pnpm build && node --test tests/*.test.js",
+    "demo": "pnpm build && vite --open /demo/",
+    "prepack": "pnpm build",
+    "prepublishOnly": "pnpm test"
+  },
+  "packageManager": "pnpm@10.17.1",
+  "devDependencies": {
+    "fflate": "^0.8.2",
+    "typescript": "~5.9.3",
+    "vite": "^7.3.0"
+  }
+}

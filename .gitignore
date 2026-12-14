@@ -1,0 +1,6 @@
+dist/
+node_modules/
+src/catalog.ts
+*.tgz
+.DS_Store
+src/generated/

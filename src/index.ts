@@ -1,0 +1,167 @@
+import { load, play } from './audio.js'
+import type { Decoded, Phase, Switch } from './audio.js'
+
+export { switches } from './audio.js'
+export type { Phase, SoundPack, Switch, SwitchName } from './audio.js'
+
+export interface Options {
+  target?: HTMLElement | Document | Window
+  switch?: Switch
+  /** Master volume, 0–1. Default 0.5. */
+  volume?: number
+  /** Maximum fractional pitch variation, 0–1. Default 0.01. */
+  pitch?: number
+  /** Stereo width, 0–1. Default 0 (centered). */
+  stereo?: number
+}
+
+export interface Keyboard {
+  readonly enabled: boolean
+  enable(): Promise<void>
+  disable(): void
+  preload(): Promise<void>
+  setSwitch(selection: Switch): Promise<void>
+  setVolume(volume: number): void
+  /** Play one sample without attaching listeners. Call from a user gesture. */
+  play(code?: string, phase?: Phase): Promise<void>
+  destroy(): Promise<void>
+}
+
+function level(name: string, value: number) {
+  if (!Number.isFinite(value) || value < 0 || value > 1) {
+    throw new RangeError(name + ' must be between 0 and 1')
+  }
+  return value
+}
+
+export function clackety(options: Options = {}): Keyboard {
+  const pitch = level('pitch', options.pitch ?? 0.01)
+  const stereo = level('stereo', options.stereo ?? 0)
+  let volume = level('volume', options.volume ?? 0.5)
+  let selection = options.switch ?? 'novelkeys-cream'
+  let context: AudioContext | undefined
+  let output: GainNode | undefined
+  let pack: Decoded | undefined
+  let pending: Promise<void> | undefined
+  let listeners: AbortController | undefined
+  let destroyed = false
+  const pressed = new Set<string>()
+
+  function audio() {
+    if (destroyed) throw new Error('Keyboard has been destroyed')
+    if (!context) {
+      context = new AudioContext({ latencyHint: 'interactive' })
+      output = context.createGain()
+      output.gain.value = volume
+      output.connect(context.destination)
+    }
+    return context
+  }
+
+  async function preload() {
+    const ctx = audio()
+    if (!pending) {
+      const request = load(ctx, selection).then(result => {
+        if (pending === request) pack = result
+      }).catch(error => {
+        if (pending === request) {
+          pending = undefined
+          if (!pack) disable()
+        }
+        throw error
+      })
+      pending = request
+    }
+    return pending
+  }
+
+  function unlock() {
+    if (context?.state === 'suspended') void context.resume().catch(() => {})
+  }
+
+  function sound(code: string, phase: Phase) {
+    if (output && pack && context?.state === 'running') {
+      play(output, pack, code, phase, pitch, stereo)
+    }
+  }
+
+  function onKey(event: Event) {
+    const { code, repeat, isComposing } = event as KeyboardEvent
+    if (event.type === 'keydown') {
+      if (!code || repeat || isComposing || pressed.has(code)) return
+      pressed.add(code)
+      if (context?.state === 'suspended') {
+        const session = listeners
+        void context.resume().then(() => {
+          if (listeners === session && pressed.has(code)) sound(code, 'down')
+        }).catch(() => {})
+      } else {
+        sound(code, 'down')
+      }
+    } else {
+      if (pressed.delete(code) && !isComposing) sound(code, 'up')
+      // macOS can omit keyup events for shortcuts held with Command.
+      if (code === 'MetaLeft' || code === 'MetaRight') pressed.clear()
+    }
+  }
+
+  function disable() {
+    listeners?.abort()
+    listeners = undefined
+    pressed.clear()
+  }
+
+  return {
+    get enabled() { return !!listeners },
+    preload,
+    async enable() {
+      const ctx = audio()
+      // Outside a gesture, resume() can stay pending until the first user input.
+      const resume = ctx.state === 'suspended' ? ctx.resume() : undefined
+      const ready = globalThis.navigator?.userActivation?.isActive ? resume : undefined
+      if (!ready) void resume?.catch(() => {})
+      if (!listeners) {
+        const target = options.target ?? document
+        listeners = new AbortController()
+        const settings = { capture: true, signal: listeners.signal }
+        target.addEventListener('keydown', onKey, settings)
+        target.addEventListener('keyup', onKey, settings)
+        target.addEventListener('pointerdown', unlock, settings)
+        target.addEventListener('blur', () => pressed.clear(), settings)
+        document.addEventListener('visibilitychange', () => pressed.clear(), settings)
+      }
+      await Promise.all([preload(), ready])
+    },
+    disable,
+    async setSwitch(next) {
+      if (selection !== next) {
+        selection = next
+        pending = undefined
+        pressed.clear()
+      }
+      return preload()
+    },
+    setVolume(value) {
+      volume = level('volume', value)
+      if (output) output.gain.value = volume
+    },
+    async play(code = 'Space', phase = 'down') {
+      const ctx = audio()
+      const ready = preload()
+      const request = pending
+      await Promise.all([ready, ctx.state === 'suspended' && ctx.resume()])
+      if (request === pending) sound(code, phase)
+    },
+    async destroy() {
+      if (destroyed) return
+      destroyed = true
+      disable()
+      pending = undefined
+      pack = undefined
+      output?.disconnect()
+      await context?.close()
+      context = undefined
+      output = undefined
+    },
+  }
+}
