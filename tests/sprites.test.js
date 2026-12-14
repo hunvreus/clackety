@@ -9,18 +9,29 @@ test('every bundled clip has a prompt attack and ends before its neighbor', asyn
     decodeAudioData(bytes) {
       const pcm = execFileSync('ffmpeg', [
         '-loglevel', 'error', '-f', 'mp3', '-i', '-', '-f', 'f32le', '-',
-      ], { input: Buffer.from(bytes) })
+      ], { input: Buffer.from(bytes), maxBuffer: 8 * 1024 * 1024 })
       return new Float32Array(pcm.buffer, pcm.byteOffset, pcm.byteLength / 4)
     },
   }
   const attacks = []
   for (const name of Object.keys(catalog)) {
     const pack = await load(context, name)
+    const ordered = new Map()
+    if (/^(cherry-mx-|everglide-|topre-purple)/.test(name)) {
+      assert.ok(pack.size >= 80)
+      assert.equal(pack.get('KeyT').down[0].offset, pack.get('default').down[0].offset)
+      assert.ok(pack.has('Backspace'))
+    }
     let end = 0
     for (const [code, { down, up }] of pack) {
-      assert.ok(down.length && up.length)
-      for (const { buffer, offset, duration } of [...down, ...up]) {
+      assert.ok(down.length)
+      for (const { buffer, offset, duration } of [...down, ...(up ?? [])]) {
         const start = Math.round(offset * 44100)
+        if (ordered.has(start)) {
+          assert.equal(ordered.get(start), duration)
+          continue
+        }
+        ordered.set(start, duration)
         assert.ok(start > end)
         end = start + Math.round(duration * 44100)
         assert.ok(end <= buffer.length)

@@ -1,12 +1,15 @@
 {
   "name": "clackety",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Mechanical keyboard sounds for the web, with lazy-loaded switches and no runtime dependencies.",
   "license": "MIT",
   "repository": "github:hunvreus/clackety",
   "type": "module",
   "sideEffects": false,
-  "files": ["dist", "NOTICE.md"],
+  "files": [
+    "dist",
+    "NOTICE.md"
+  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -14,7 +17,13 @@
     }
   },
   "types": "./dist/index.d.ts",
-  "keywords": ["keyboard", "typing", "sound", "web-audio", "typescript"],
+  "keywords": [
+    "keyboard",
+    "typing",
+    "sound",
+    "web-audio",
+    "typescript"
+  ],
   "scripts": {
     "build": "node scripts/packs.js && tsc",
     "typecheck": "node scripts/packs.js && tsc --noEmit",
@@ -26,7 +35,12 @@
   },
   "packageManager": "pnpm@10.17.1",
   "devDependencies": {
+    "@fontsource-variable/source-sans-3": "^5.3.2",
+    "@fontsource/eb-garamond": "^5.3.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "basecoat-css": "1.4.5",
     "fflate": "^0.8.2",
+    "tailwindcss": "^4.3.5",
     "typescript": "~5.9.3",
     "vite": "^7.3.0"
   }

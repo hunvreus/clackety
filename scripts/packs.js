@@ -3,17 +3,72 @@ import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { unzipSync } from 'fflate'
 
 const rate = 44100
-const guard = Buffer.alloc(2 * 441)
 const loaders = []
-const codes = { default: 'default', space: 'Space', enter: 'Enter', backspace: 'Backspace' }
+const aliases = {
+  default: 'default',
+  del: 'Backspace',
+  esc: 'Escape',
+  ctrlLeft: 'ControlLeft',
+  optionLeft: 'AltLeft',
+  optionRight: 'AltRight',
+  command: 'MetaLeft',
+  arrLeft: 'ArrowLeft',
+  arrRight: 'ArrowRight',
+  arrDown: 'ArrowDown',
+  arrUp: 'ArrowUp',
+  pgUp: 'PageUp',
+  pgDn: 'PageDown',
+  '*': 'NumpadMultiply',
+  '+': 'NumpadAdd',
+  '/': 'Slash',
+  '-': 'Minus',
+  '=': 'Equal',
+  '[': 'BracketLeft',
+  ']': 'BracketRight',
+  ';': 'Semicolon',
+  "'": 'Quote',
+  ',': 'Comma',
+  '.': 'Period',
+  '\\': 'Backslash',
+  '`': 'Backquote',
+}
 
-// Keep a little headroom before the attack and fade the cut edges.
-function trim(pcm) {
-  const samples = new Int16Array(pcm.buffer, pcm.byteOffset, pcm.length / 2)
+function keyCode(key) {
+  if (/^[a-z]$/.test(key)) return 'Key' + key.toUpperCase()
+  if (/^\d$/.test(key)) return 'Digit' + key
+  return aliases[key] ?? key[0].toUpperCase() + key.slice(1)
+}
+
+function mono(wav, sampleRate) {
+  const channels = wav.readUInt16LE(22)
+  const data = wav.indexOf('data', 36)
+  if (
+    data < 0 ||
+    wav.readUInt16LE(20) !== 1 ||
+    ![1, 2].includes(channels) ||
+    wav.readUInt32LE(24) !== sampleRate ||
+    wav.readUInt16LE(34) !== 16
+  ) {
+    throw new Error('Expected PCM16 and a consistent sample rate within a pack')
+  }
+  const samples = new Int16Array(
+    wav.buffer,
+    wav.byteOffset + data + 8,
+    wav.readUInt32LE(data + 4) / 2,
+  )
+  if (channels === 1) return samples
+  const left = samples.subarray(0, samples.length / 2)
+  for (let i = 0; i < left.length; i++) left[i] = (samples[i * 2] + samples[i * 2 + 1]) / 2
+  return left
+}
+
+function trim(samples) {
   const peak = samples.reduce((max, value) => Math.max(max, Math.abs(value)), 0)
   if (!peak) throw new Error('Silent sample')
-  const attack = samples.findIndex(value => Math.abs(value) >= peak * 0.08)
-  const clip = samples.subarray(Math.max(0, attack - 28))
+  const attack = samples.findIndex((value) => Math.abs(value) >= peak * 0.08)
+  // Keep 5 ms of room after the last audible tail before fading.
+  const tail = samples.findLastIndex((value) => Math.abs(value) >= peak * 0.004)
+  const clip = samples.subarray(Math.max(0, attack - 28), tail + 240)
   for (let i = 0; i < 24; i++) {
     clip[i] *= i / 24
     clip[clip.length - 1 - i] *= i / 24
@@ -22,47 +77,80 @@ function trim(pcm) {
 }
 
 mkdirSync('src/generated', { recursive: true })
-for (const file of readdirSync('packs').filter(name => name.endsWith('.zip')).sort()) {
+for (const file of readdirSync('packs')
+  .filter((name) => name.endsWith('.zip'))
+  .sort()) {
   const id = file.slice(0, -4)
   const files = unzipSync(readFileSync('packs/' + file))
   const { sounds, license, metadata } = JSON.parse(new TextDecoder().decode(files['config.json']))
-  if (license.type !== 'MIT' || metadata.author !== 'tplai') {
-    throw new Error('Review license and update NOTICE.md for ' + id)
-  }
+  const approved =
+    id === 'quirky-quack'
+      ? license.type === 'Pixabay Content License' && metadata.author === 'Clackety'
+      : license.type === 'MIT' && ['tplai', 'mechvibes', 'webdevcody'].includes(metadata.author)
+  if (!approved) throw new Error('Review license and update NOTICE.md for ' + id)
 
+  const sampleRate = Buffer.from(files[sounds.default.down[0]]).readUInt32LE(24)
+  const guard = Buffer.alloc(2 * Math.round(sampleRate * 0.006))
   const chunks = []
   let frames = 0
+  // Resample the entire sprite once. Round absolute boundaries to avoid cumulative drift.
+  const position = () => Math.round((frames * rate) / sampleRate)
+  // Fallback keys frequently reference recordings already assigned to a letter.
+  const ranges = new Map()
   function append(path) {
-    const wav = Buffer.from(files[path])
-    const data = wav.indexOf('data', 36)
-    if (data < 0 || wav.readUInt16LE(20) !== 1 || wav.readUInt16LE(22) !== 1 ||
-        wav.readUInt32LE(24) !== rate || wav.readUInt16LE(34) !== 16) {
-      throw new Error('Expected mono PCM16 at 44100 Hz in ' + id + '/' + path)
-    }
-    const clip = trim(wav.subarray(data + 8, data + 8 + wav.readUInt32LE(data + 4)))
-    const range = [frames, clip.length / 2]
+    if (ranges.has(path)) return ranges.get(path)
+    const clip = trim(mono(Buffer.from(files[path]), sampleRate))
+    const start = position()
+    frames += clip.length / 2
+    const range = [start, position() - start]
     chunks.push(clip, guard)
-    frames += (clip.length + guard.length) / 2
+    frames += guard.length / 2
+    ranges.set(path, range)
     return range
   }
 
   const keys = {}
-  for (const [key, code] of Object.entries(codes)) {
-    const { down, up } = sounds[key]
-    if (!down.length || !up.length) throw new Error('Missing samples in ' + id)
-    keys[code] = { down: down.map(append), up: up.map(append) }
+  for (const [key, { down, up }] of Object.entries(sounds)) {
+    if (!down.length) throw new Error('Missing samples in ' + id)
+    keys[keyCode(key)] = { down: down.map(append), up: up.length ? up.map(append) : undefined }
   }
 
-  // Raw MP3 frames without gapless tags give a fixed encoder + decoder delay.
-  const bytes = execFileSync('ffmpeg', [
-    '-loglevel', 'error', '-f', 's16le', '-ar', String(rate), '-ac', '1', '-i', '-',
-    '-c:a', 'libmp3lame', '-b:a', '96k', '-write_xing', '0', '-id3v2_version', '0',
-    '-f', 'mp3', '-',
-  ], { input: Buffer.concat(chunks) })
+  const bytes = execFileSync(
+    'ffmpeg',
+    [
+      '-loglevel',
+      'error',
+      '-f',
+      's16le',
+      '-ar',
+      String(sampleRate),
+      '-ac',
+      '1',
+      '-i',
+      '-',
+      '-ar',
+      String(rate),
+      '-c:a',
+      'libmp3lame',
+      '-b:a',
+      '96k',
+      '-write_xing',
+      '0',
+      '-id3v2_version',
+      '0',
+      '-f',
+      'mp3',
+      '-',
+    ],
+    { input: Buffer.concat(chunks) },
+  )
   const sprite = { data: bytes.toString('base64'), keys }
-  writeFileSync('src/generated/' + id + '.ts',
+  writeFileSync(
+    'src/generated/' + id + '.ts',
     "import type { Sprite } from '../audio.js'\nconst pack: Sprite = " +
-    JSON.stringify(sprite) + "\nexport default pack\n")
+      JSON.stringify(sprite) +
+      '\nexport default pack\n',
+  )
   loaders.push("  '" + id + "': () => import('./generated/" + id + ".js'),")
 }
 writeFileSync('src/catalog.ts', 'export const catalog = {\n' + loaders.join('\n') + '\n}\n')

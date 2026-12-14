@@ -12,13 +12,19 @@ export type Sprite = { data: string; keys: Record<string, Samples<Range>> }
 type Clip = { buffer: AudioBuffer; offset: number; duration?: number }
 export type Decoded = Map<string, Samples<Clip>>
 
+function decodeBase64(data: string): ArrayBuffer {
+  const bytes = Uint8Array as typeof Uint8Array & { fromBase64?: (value: string) => Uint8Array<ArrayBuffer> }
+  if (bytes.fromBase64) return bytes.fromBase64(data).buffer
+  const raw = atob(data)
+  const result = new Uint8Array(raw.length)
+  for (let i = 0; i < raw.length; i++) result[i] = raw.charCodeAt(i)
+  return result.buffer
+}
+
 async function builtin(context: AudioContext, name: SwitchName): Promise<Decoded> {
   if (!Object.hasOwn(catalog, name)) throw new RangeError('Unknown keyboard switch: ' + name)
   const { data, keys } = (await catalog[name]()).default
-  const raw = atob(data)
-  const bytes = new Uint8Array(raw.length)
-  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i)
-  const buffer = await context.decodeAudioData(bytes.buffer)
+  const buffer = await context.decodeAudioData(decodeBase64(data))
 
   // Untagged LAME frames have 576 encoder + 529 decoder delay samples.
   // Store seconds so resampling to the output device doesn't change boundaries.
@@ -92,6 +98,9 @@ export function createPlayer(output: GainNode, pitch: number, stereo: number) {
   release.gain.value = 0.75
   release.connect(output)
 
+  // The keyboard has a small fixed set of pan positions. Reuse the routing
+  // across overlapping notes, keeping the quieter releases on their own bus.
+  const routes = {down: new Map<number, StereoPannerNode>(), up: new Map<number, StereoPannerNode>()}
   return (pack: Decoded, code: string, phase: Phase) => {
     const key = code === 'NumpadEnter' ? 'Enter' : code
     const sounds = (pack.get(code) ?? pack.get(key) ?? pack.get('default'))?.[phase]
@@ -104,9 +113,14 @@ export function createPlayer(output: GainNode, pitch: number, stereo: number) {
     const destination = phase === 'down' ? output : release
     const pan = stereo && (positions.get(key) ?? 0) * stereo
     if (pan) {
-      const panner = context.createStereoPanner()
-      panner.pan.value = pan
-      source.connect(panner).connect(destination)
+      let panner = routes[phase].get(pan)
+      if (!panner) {
+        panner = context.createStereoPanner()
+        panner.pan.value = pan
+        panner.connect(destination)
+        routes[phase].set(pan, panner)
+      }
+      source.connect(panner)
     } else {
       source.connect(destination)
     }

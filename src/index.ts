@@ -43,6 +43,7 @@ export function clackety(options: Options = {}): Keyboard {
   let output: GainNode | undefined
   let play: ReturnType<typeof createPlayer> | undefined
   let pack: Decoded | undefined
+  let active: Promise<void> | undefined
   let pending: Promise<void> | undefined
   let listeners: AbortController | undefined
   let destroyed = false
@@ -65,7 +66,10 @@ export function clackety(options: Options = {}): Keyboard {
     const ctx = audio()
     if (!pending) {
       const request = load(ctx, selection).then(result => {
-        if (pending === request) pack = result
+        if (pending === request) {
+          pack = result
+          active = request
+        }
       }).catch(error => {
         if (pending === request) {
           pending = undefined
@@ -164,6 +168,10 @@ export function clackety(options: Options = {}): Keyboard {
     },
     async play(code = 'Space', phase = 'down') {
       const ctx = audio()
+      if (pack && pending && ctx.state === 'running' && active === pending) {
+        play?.(pack, code, phase)
+        return
+      }
       const ready = preload()
       const request = pending
       await Promise.all([ready, ctx.state === 'suspended' && ctx.resume()])
@@ -174,6 +182,7 @@ export function clackety(options: Options = {}): Keyboard {
       destroyed = true
       disable()
       pending = undefined
+      active = undefined
       pack = undefined
       play = undefined
       output?.disconnect()

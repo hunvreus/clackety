@@ -1,10 +1,7 @@
 import { clackety, switches } from '../dist/index.js'
 
 const $ = (selector) => document.querySelector(selector)
-const field = $('textarea')
-const board = $('.board')
 const select = $('select')
-const volume = $('input')
 const preview = $('#preview')
 const status = $('output')
 const sound = clackety({ volume: 0.55, stereo: 0.6 })
@@ -33,9 +30,6 @@ function keycap(code, legend) {
   cap.append(face)
   return cap
 }
-let shift = false
-let caps = false
-let lastVolume = 55
 let current = 'novelkeys-cream'
 let generation = 0
 
@@ -87,72 +81,32 @@ function error() {
   status.textContent = 'Audio unavailable. Try another switch or reload the page.'
 }
 
-function press(code, source) {
+function press(code, source, audible = true) {
+  if (source !== 'preview' && sampling) stopPreview()
   const button = keys.get(code)
   if (!button || held.has(source)) return
   held.set(source, code)
   clearTimeout(returning.get(code))
   started.set(code, performance.now())
   button.classList.add('pressed')
-  board.classList.add('lit')
-  sound.play(code).catch(error)
+  if (audible) sound.play(code).catch(error)
 }
 
-function release(source) {
+function release(source, audible = true) {
   const code = held.get(source)
   if (!code) return
   held.delete(source)
   // Very short taps can begin and end inside a single paint.
   if (![...held.values()].includes(code)) {
-    const delay = Math.max(0, 62 - (performance.now() - started.get(code)))
-    returning.set(
-      code,
-      setTimeout(() => {
-        keys.get(code).classList.remove('pressed')
-        returning.delete(code)
-      }, delay),
-    )
+    const delay = Math.max(0, 36 - (performance.now() - started.get(code)))
+    function lift() {
+      keys.get(code).classList.remove('pressed')
+      returning.delete(code)
+    }
+    if (delay) returning.set(code, setTimeout(lift, delay))
+    else lift()
   }
-  board.classList.toggle('lit', held.size > 0)
-  sound.play(code, 'up').catch(error)
-}
-
-function clear() {
-  field.value = ''
-  $('#clear').hidden = true
-}
-
-function edit(code, legend) {
-  const start = field.selectionStart
-  const end = field.selectionEnd
-  const insert = (text) => field.setRangeText(text, start, end, 'end')
-  if (code.startsWith('Shift')) {
-    shift = !shift
-    for (const id of ['ShiftLeft', 'ShiftRight']) keys.get(id).setAttribute('aria-pressed', shift)
-  } else if (code === 'CapsLock') {
-    caps = !caps
-    keys.get(code).setAttribute('aria-pressed', caps)
-  } else if (code === 'Escape') clear()
-  else if (code === 'Backspace') {
-    const previous = [...field.value.slice(0, start)].pop()
-    field.setRangeText('', start === end ? start - (previous?.length ?? 0) : start, end, 'end')
-  } else if (code.startsWith('Arrow')) {
-    const pos = {
-      ArrowLeft: start - 1,
-      ArrowRight: end + 1,
-      ArrowUp: 0,
-      ArrowDown: field.value.length,
-    }[code]
-    field.setSelectionRange(Math.max(0, pos), Math.max(0, pos))
-  } else if (code.startsWith('Key')) {
-    insert(caps !== shift ? legend : legend.toLowerCase())
-    if (shift) edit('ShiftLeft')
-  } else if (code === 'Enter') insert('\n')
-  else if (code === 'Space') insert(' ')
-  else if (code === 'Tab') insert('\t')
-  else if (!/^(Meta|Alt|Control)/.test(code)) insert(code === 'Minus' ? '-' : legend)
-  field.scrollTop = field.scrollHeight
-  field.oninput()
+  if (audible) sound.play(code, 'up').catch(error)
 }
 
 for (const row of rows) {
@@ -174,7 +128,6 @@ for (const row of rows) {
       event.preventDefault()
       button.setPointerCapture(event.pointerId)
       press(code, event.pointerId)
-      edit(code, legend)
     }
     button.onpointerup =
       button.onpointercancel =
@@ -183,7 +136,6 @@ for (const row of rows) {
     button.onclick = (event) => {
       if (event.detail) return
       press(code, button)
-      edit(code, legend)
       setTimeout(() => release(button), 95)
     }
     line.append(button)
@@ -193,40 +145,32 @@ for (const row of rows) {
 
 document.addEventListener('keydown', (event) => {
   if (event.isComposing) return
-  if (event.target.matches('select,input')) return
+  if (event.target.matches('select')) return
   if (event.target.closest('button,a') && ['Space', 'Enter'].includes(event.code)) return
   if (event.metaKey || event.ctrlKey || event.altKey) {
     if (/^(Meta|Control|Alt)/.test(event.code)) press(event.code, event.code)
     return
   }
-  if (
-    event.target !== field &&
-    (event.key.length === 1 || ['Enter', 'Backspace'].includes(event.code))
-  ) {
-    field.focus({ preventScroll: true })
-  }
+  if (event.code === 'Space') event.preventDefault()
   if (event.repeat) return
   press(event.code, event.code)
-  if (event.code === 'Escape') clear()
 })
 document.addEventListener('keyup', (event) => release(event.code))
 window.addEventListener('blur', () => {
+  stopPreview()
   held.clear()
   for (const timer of returning.values()) clearTimeout(timer)
   returning.clear()
   for (const button of keys.values()) button.classList.remove('pressed')
-  board.classList.remove('lit')
 })
-field.oninput = () => {
-  $('#clear').hidden = !field.value
-}
-$('#clear').onclick = clear
-
 for (const id of switches) {
   const name = id.replaceAll('-', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase())
   select.add(
     new Option(
-      name.replace('Ibm', 'IBM').replace('Skcm', 'SKCM').replace('Novelkeys', 'NovelKeys'),
+      name
+        .replace(/\b(Ibm|Skcm|Mx|Abs|Pbt)\b/g, (word) => word.toUpperCase())
+        .replace('Novelkeys', 'NovelKeys')
+        .replace('Type Joy', 'Type Joy · WebDevCody'),
       id,
     ),
   )
@@ -239,23 +183,21 @@ select.onpointerdown = () => {
 select.onkeydown = () => {
   pointerSelection = false
 }
-volume.onpointerup = () => volume.blur()
 select.value = current
 select.onchange = async () => {
   if (pointerSelection) select.blur()
+  stopPreview()
   const next = select.value
   const token = ++generation
   status.textContent = ''
-  $('.select').classList.add('busy')
   select.setAttribute('aria-busy', 'true')
   try {
     const loading = sound.setSwitch(next)
-    const audition = sound.play('Enter')
-    await Promise.all([loading, audition])
+    void playSample()
+    await loading
     if (token !== generation) return
     current = next
     $('#chosen').textContent = next
-    status.textContent = ''
   } catch {
     if (token !== generation) return
     select.value = current
@@ -263,7 +205,6 @@ select.onchange = async () => {
     error()
   } finally {
     if (token === generation) {
-      $('.select').classList.remove('busy')
       select.removeAttribute('aria-busy')
     }
   }
@@ -276,31 +217,44 @@ function cycle(step) {
 $('#prev').onclick = () => cycle(-1)
 $('#next').onclick = () => cycle(1)
 
-volume.oninput = () => {
-  const value = volume.valueAsNumber
-  volume.style.setProperty('--value', value + '%')
-  $('#percent').textContent = value + '%'
-  sound.setVolume(value / 100)
-  if (value) lastVolume = value
-  $('#mute').setAttribute('aria-label', value ? 'Mute sound' : 'Unmute sound')
-  $('#waves').setAttribute('d', value ? 'M16 8q4 4 0 8m3-11q7 7 0 14' : 'M16 9l6 6m0-6-6 6')
+let playback = 0
+let sampling = false
+function stopPreview() {
+  sampling = false
+  playback++
+  release('preview', false)
+  preview.classList.remove('playing')
+  preview.setAttribute('aria-label', 'Play sample')
 }
 
-$('#mute').onclick = () => {
-  volume.value = volume.valueAsNumber ? 0 : lastVolume
-  volume.oninput()
-}
-preview.onclick = async () => {
-  preview.disabled = true
-  preview.lastElementChild.textContent = 'Playing…'
-  for (const letter of 'CLACKETY') {
-    press('Key' + letter, 'preview')
-    await new Promise((resolve) => setTimeout(resolve, 85))
-    release('preview')
-    await new Promise((resolve) => setTimeout(resolve, 60))
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+async function playSample() {
+  sampling = true
+  const token = ++playback
+  try {
+    // Start inside the gesture so browsers can unlock audio during a cold load.
+    await sound.play('KeyC')
+    if (playback !== token) return
+    preview.classList.add('playing')
+    preview.setAttribute('aria-label', 'Stop sample')
+    for (const [i, letter] of [...'CLACKETY'].entries()) {
+      press('Key' + letter, 'preview', i !== 0)
+      await wait(75)
+      if (playback !== token) return
+      release('preview')
+      await wait(55)
+      if (playback !== token) return
+    }
+  } catch {
+    if (playback === token) error()
+  } finally {
+    if (playback === token) stopPreview()
   }
-  preview.lastElementChild.textContent = 'Play sample'
-  preview.disabled = false
+}
+
+preview.onclick = () => {
+  if (preview.classList.contains('playing')) stopPreview()
+  else void playSample()
 }
 
 for (const button of document.querySelectorAll('.snippet button')) {

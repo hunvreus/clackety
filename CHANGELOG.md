@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.2.0](https://github.com/hunvreus/clackety/releases/tag/v0.2.0) - 2026-12-14
+
+### Added
+
+- Thirteen sound packs, including eight Cherry MX variants, two Everglide switches, Topre Purple Hybrid PBT, Type Joy and a Quirky Quack mix.
+
+### Changed
+
+- Preserve per-key recordings and share duplicate clips. Trim quiet tails and shorten gaps to 6 ms.
+- Schedule preloaded manual playback synchronously when audio is running and reuse stereo panners.
+- Preview a sample on switch changes. The demo uses a Basecoat native select, matching playback controls and a keyboard activity light.
+
 ## [0.1.0](https://github.com/hunvreus/clackety/releases/tag/v0.1.0) - 2026-12-14
 
 ### Added

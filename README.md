@@ -8,10 +8,8 @@ dependencies.
 
 ## Quick start
 
-Install the prebuilt package from the [GitHub release](https://github.com/hunvreus/clackety/releases/tag/v0.1.0).
-
 ```sh
-npm install https://github.com/hunvreus/clackety/releases/download/v0.1.0/clackety-0.1.0.tgz
+npm install clackety
 ```
 
 ```html
@@ -75,16 +73,33 @@ latest selection takes effect. Loading failures reject the promise. Retry with
 
 ## Switches
 
+Clackety includes 23 sound packs.
+
 - `alps-skcm-blue`
+- `cherry-mx-black-abs`
+- `cherry-mx-black-pbt`
+- `cherry-mx-blue-abs`
+- `cherry-mx-blue-pbt`
+- `cherry-mx-brown-abs`
+- `cherry-mx-brown-pbt`
+- `cherry-mx-red-abs`
+- `cherry-mx-red-pbt`
 - `drop-holy-panda`
 - `durock-alpaca`
+- `everglide-crystal-purple`
+- `everglide-oreo`
 - `gateron-ink-black`
 - `gateron-ink-red`
 - `gateron-turquoise-tealios`
 - `ibm-buckling-spring`
 - `kailh-box-navy`
 - `novelkeys-cream`
+- `quirky-quack`
+- `topre-purple-hybrid-pbt`
 - `topre`
+- `type-joy`
+
+The Cherry MX, Everglide and Topre Purple Hybrid PBT packs have individual key recordings and play on press only. The other packs include releases. Quirky Quack layers a duck call over mechanical keystrokes.
 
 Each built-in switch loads as one dynamic import containing a mono 96 kbps MP3. Use an ESM
 bundler with code splitting to load only the selected pack. All packs are
@@ -120,14 +135,14 @@ on macOS). Only contributors rebuilding or testing the library need FFmpeg.
 Run `pnpm install`, then `pnpm demo` for the
 local switch tester. Run `pnpm typecheck` and `pnpm test` before packaging.
 The build trims each original WAV near its attack, adds a short edge fade
-and separates clips by 10 ms before encoding each switch. Tests decode all
+and separates unique clips by 6 ms before encoding each switch. Tests decode all
 clips and check boundaries and attack timing. The compiler writes ESM and
 declarations to dist. Run `npm pack --dry-run` to review the release files.
 
 ## Demo
 
-Run `pnpm build:demo` to generate the static site in `site-dist/`. The Cloudflare Worker serves only this directory.
+Run `pnpm build:demo` to generate the static site in `site-dist/`. Tailwind compiles the Basecoat controls at build time. The Cloudflare Worker serves only this directory.
 
 ## License
 
-MIT. See [sound credits](NOTICE.md) for the original recordings and notices.
+The code is MIT licensed. See [sound credits](NOTICE.md) for recording licenses, including the Pixabay terms for Quirky Quack.

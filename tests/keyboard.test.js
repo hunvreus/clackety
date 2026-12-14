@@ -45,16 +45,19 @@ const custom = {
   Space: { down: ['data:,tick'] },
 }
 
-test('all bundled switches decode once each and include releases', async () => {
+test('all bundled switches decode once each and respect recorded release support', async () => {
   const keyboard = clackety()
   for (const name of switches) {
     await keyboard.setSwitch(name)
     await keyboard.play('KeyA')
+    const before = played.length
     await keyboard.play('Space', 'up')
+    const downOnly = /^(cherry-mx-|everglide-|topre-purple)/.test(name)
+    assert.equal(played.length - before, downOnly ? 0 : 1, name)
   }
-  assert.equal(decodes, 10)
-  assert.equal(switches.length, 10)
-  assert.deepEqual(played, Array(20).fill('MP3'))
+  assert.equal(decodes, 23)
+  assert.equal(switches.length, 23)
+  assert.deepEqual(played, Array(35).fill('MP3'))
   assert.equal(keyboard.enabled, false)
   await keyboard.destroy()
 })
@@ -201,5 +204,15 @@ test('a delayed resume only plays the latest tap of a repeated key', async () =>
   await new Promise(resolve => setImmediate(resolve))
   key('KeyA', 'keyup')
   assert.deepEqual(played, ['tick', 'tock'])
+  await keyboard.destroy()
+})
+
+test('warm manual plays schedule synchronously and reuse stereo routes', async () => {
+  const keyboard = clackety({ switch: custom, stereo: 1 })
+  await keyboard.play('KeyA')
+  const calls = Array.from({length: 100}, () => keyboard.play('KeyA'))
+  assert.equal(played.length, 101)
+  assert.equal(pans.length, 1)
+  await Promise.all(calls)
   await keyboard.destroy()
 })
