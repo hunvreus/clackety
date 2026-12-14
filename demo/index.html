@@ -51,7 +51,16 @@
         </p>
         <div class="snippet">
           <pre><code>npm install clackety</code></pre>
-          <button class="btn">Copy</button>
+          <button class="copy" aria-label="Copy install command" title="Copy install command">
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <rect x="8" y="8" width="13" height="13" rx="2.5" />
+              <path
+                d="M15 5V4.5A1.5 1.5 0 0 0 13.5 3h-9A1.5 1.5 0 0 0 3 4.5v9A1.5 1.5 0 0 0 4.5 15H5"
+              />
+            </svg>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 12 4 4 10-10" /></svg>
+          </button>
+          <span role="status"></span>
         </div>
         <p>Browsers require a user gesture to start audio. Enable sound on a click or tap.</p>
         <div class="snippet">
@@ -61,9 +70,17 @@
 document.querySelector(<em>'button'</em>).addEventListener(<em>'click'</em>, () => {
   keyboard.enable()
 })</code></pre>
-          <button class="btn">Copy</button>
+          <button class="copy" aria-label="Copy JavaScript example" title="Copy JavaScript example">
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <rect x="8" y="8" width="13" height="13" rx="2.5" />
+              <path
+                d="M15 5V4.5A1.5 1.5 0 0 0 13.5 3h-9A1.5 1.5 0 0 0 3 4.5v9A1.5 1.5 0 0 0 4.5 15H5"
+              />
+            </svg>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 12 4 4 10-10" /></svg>
+          </button>
+          <span role="status"></span>
         </div>
-        <p>Clackety uses Web Audio in the current page. It won’t play sounds in other apps.</p>
         <nav>
           <a class="btn" data-variant="outline" href="https://github.com/hunvreus/clackety#options">
             <svg aria-hidden="true" viewBox="0 0 24 24">

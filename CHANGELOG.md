@@ -4,6 +4,8 @@
 
 ### Changed
 
+- The demo holds Shift for the initial C and uses compact copy icons for both code snippets.
+
 - Added a social preview card, static switch list, search metadata and a Markdown guide to the demo. Refined the keyboard lighting and case.
 
 ## [0.2.0](https://github.com/hunvreus/clackety/releases/tag/v0.2.0) - 2026-12-14

@@ -82,7 +82,7 @@ function error() {
 }
 
 function press(code, source, audible = true) {
-  if (source !== 'preview' && sampling) stopPreview()
+  if (sampling && source !== 'preview' && source !== 'preview-shift') stopPreview()
   const button = keys.get(code)
   if (!button || held.has(source)) return
   held.set(source, code)
@@ -211,6 +211,7 @@ function stopPreview() {
   sampling = false
   playback++
   release('preview', false)
+  release('preview-shift', false)
   preview.classList.remove('playing')
   preview.setAttribute('aria-label', 'Play sample')
 }
@@ -221,15 +222,23 @@ async function playSample() {
   const token = ++playback
   try {
     // Start inside the gesture so browsers can unlock audio during a cold load.
-    await sound.play('KeyC')
+    await sound.play('ShiftRight')
     if (playback !== token) return
     preview.classList.add('playing')
     preview.setAttribute('aria-label', 'Stop sample')
-    for (const [i, letter] of [...'CLACKETY'].entries()) {
-      press('Key' + letter, 'preview', i !== 0)
+    press('ShiftRight', 'preview-shift', false)
+    await wait(85)
+    if (playback !== token) return
+    for (const letter of 'Clackety') {
+      press('Key' + letter.toUpperCase(), 'preview')
       await wait(75)
       if (playback !== token) return
       release('preview')
+      if (letter === 'C') {
+        await wait(35)
+        if (playback !== token) return
+        release('preview-shift')
+      }
       await wait(55)
       if (playback !== token) return
     }
@@ -246,18 +255,23 @@ preview.onclick = () => {
 }
 
 for (const button of document.querySelectorAll('.snippet button')) {
+  const code = button.previousElementSibling
+  const feedback = button.nextElementSibling
+  let reset
   button.onclick = async () => {
-    const code = button.previousElementSibling
+    clearTimeout(reset)
     try {
       await navigator.clipboard.writeText(code.textContent)
-      button.textContent = 'Copied'
+      feedback.textContent = 'Copied'
+      button.classList.add('copied')
     } catch {
       window.getSelection().selectAllChildren(code)
-      button.textContent = 'Selected'
+      feedback.textContent = 'Code selected. Copy it manually.'
     }
-    setTimeout(() => {
-      button.textContent = 'Copy'
-    }, 1800)
+    reset = setTimeout(() => {
+      button.classList.remove('copied')
+      feedback.textContent = ''
+    }, 1600)
   }
 }
 sound.preload().catch(error)

@@ -338,10 +338,8 @@ h2 {
   margin: 18px auto;
 }
 .snippet {
-  display: flex;
-  align-items: start;
-  gap: 8px;
-  padding: 16px;
+  position: relative;
+  padding: 12px 52px 12px 16px;
   background: #282722;
   color: #fffbee;
   border-radius: 12px;
@@ -351,9 +349,6 @@ h2 {
 pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  flex: 1;
-  min-width: 0;
-  padding: 4px;
 }
 code {
   font:
@@ -368,11 +363,28 @@ code b {
   font-weight: 500;
   color: #cac29d;
 }
-.snippet .btn {
-  @apply h-10 border-white/25 bg-transparent text-xs hover:bg-white/10;
-  background-image: none;
-  box-shadow: none;
-  min-width: 76px;
+.copy {
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  color: #d4cfc4;
+  border-radius: 8px;
+}
+.copy:hover,
+.copy:focus-visible {
+  color: #fffbee;
+  background: #ffffff0e;
+}
+.copy:not(.copied) svg:last-child,
+.copy.copied svg:first-child {
+  display: none;
+}
+.snippet [role='status'] {
+  @apply sr-only;
 }
 @media (max-height: 800px) and (min-width: 746px) {
   header {
@@ -421,12 +433,6 @@ code b {
   }
   .hint {
     margin: 32px auto 14px;
-  }
-  .snippet {
-    display: block;
-  }
-  .snippet button {
-    margin-top: 20px;
   }
 }
 @media (max-width: 460px) {
