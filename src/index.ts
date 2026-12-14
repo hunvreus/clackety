@@ -1,4 +1,4 @@
-import { load, play } from './audio.js'
+import { createPlayer, load } from './audio.js'
 import type { Decoded, Phase, Switch } from './audio.js'
 
 export { switches } from './audio.js'
@@ -41,11 +41,13 @@ export function clackety(options: Options = {}): Keyboard {
   let selection = options.switch ?? 'novelkeys-cream'
   let context: AudioContext | undefined
   let output: GainNode | undefined
+  let play: ReturnType<typeof createPlayer> | undefined
   let pack: Decoded | undefined
   let pending: Promise<void> | undefined
   let listeners: AbortController | undefined
   let destroyed = false
-  const pressed = new Set<string>()
+  const pressed = new Map<string, Decoded>()
+  const resuming = new Map<string, Promise<void>>()
 
   function audio() {
     if (destroyed) throw new Error('Keyboard has been destroyed')
@@ -54,6 +56,7 @@ export function clackety(options: Options = {}): Keyboard {
       output = context.createGain()
       output.gain.value = volume
       output.connect(context.destination)
+      play = createPlayer(output, pitch, stereo)
     }
     return context
   }
@@ -79,36 +82,46 @@ export function clackety(options: Options = {}): Keyboard {
     if (context?.state === 'suspended') void context.resume().catch(() => {})
   }
 
-  function sound(code: string, phase: Phase) {
-    if (output && pack && context?.state === 'running') {
-      play(output, pack, code, phase, pitch, stereo)
-    }
+  function clear() {
+    pressed.clear()
+    resuming.clear()
+  }
+
+  function press(code: string) {
+    if (pack && play?.(pack, code, 'down')) pressed.set(code, pack)
   }
 
   function onKey(event: Event) {
     const { code, repeat, isComposing } = event as KeyboardEvent
     if (event.type === 'keydown') {
-      if (!code || repeat || isComposing || pressed.has(code)) return
-      pressed.add(code)
-      if (context?.state === 'suspended') {
-        const session = listeners
-        void context.resume().then(() => {
-          if (listeners === session && pressed.has(code)) sound(code, 'down')
-        }).catch(() => {})
-      } else {
-        sound(code, 'down')
+      if (!code || repeat || isComposing || pressed.has(code) || resuming.has(code)) return
+      if (context?.state === 'running') {
+        press(code)
+      } else if (context?.state === 'suspended') {
+        const request = context.resume()
+        resuming.set(code, request)
+        void request.then(() => {
+          if (resuming.get(code) !== request) return
+          resuming.delete(code)
+          press(code)
+        }, () => {
+          if (resuming.get(code) === request) resuming.delete(code)
+        })
       }
     } else {
-      if (pressed.delete(code) && !isComposing) sound(code, 'up')
+      resuming.delete(code)
+      const original = pressed.get(code)
+      pressed.delete(code)
+      if (original && !isComposing && context?.state === 'running') play?.(original, code, 'up')
       // macOS can omit keyup events for shortcuts held with Command.
-      if (code === 'MetaLeft' || code === 'MetaRight') pressed.clear()
+      if (code === 'MetaLeft' || code === 'MetaRight') clear()
     }
   }
 
   function disable() {
     listeners?.abort()
     listeners = undefined
-    pressed.clear()
+    clear()
   }
 
   return {
@@ -127,17 +140,21 @@ export function clackety(options: Options = {}): Keyboard {
         target.addEventListener('keydown', onKey, settings)
         target.addEventListener('keyup', onKey, settings)
         target.addEventListener('pointerdown', unlock, settings)
-        target.addEventListener('blur', () => pressed.clear(), settings)
-        document.addEventListener('visibilitychange', () => pressed.clear(), settings)
+        target.addEventListener('blur', clear, settings)
+        document.defaultView?.addEventListener('blur', clear, settings)
+        document.addEventListener('visibilitychange', clear, settings)
       }
-      await Promise.all([preload(), ready])
+      const session = listeners
+      await Promise.all([preload(), ready?.catch(error => {
+        if (listeners === session) disable()
+        throw error
+      })])
     },
     disable,
     async setSwitch(next) {
       if (selection !== next) {
         selection = next
         pending = undefined
-        pressed.clear()
       }
       return preload()
     },
@@ -150,7 +167,7 @@ export function clackety(options: Options = {}): Keyboard {
       const ready = preload()
       const request = pending
       await Promise.all([ready, ctx.state === 'suspended' && ctx.resume()])
-      if (request === pending) sound(code, phase)
+      if (request === pending && pack && ctx.state === 'running') play?.(pack, code, phase)
     },
     async destroy() {
       if (destroyed) return
@@ -158,6 +175,7 @@ export function clackety(options: Options = {}): Keyboard {
       disable()
       pending = undefined
       pack = undefined
+      play = undefined
       output?.disconnect()
       await context?.close()
       context = undefined

@@ -4,7 +4,7 @@ The ten keyboard packs in this distribution come from Thomas Lai's
 [kbsim](https://github.com/tplai/kbsim) via
 [Thock Soundpacks](https://github.com/kamillobinski/thock-soundpacks).
 Each source archive in `packs/` includes the pack ID, author and license
-in its config.json. The build embeds the original WAV samples in ES modules.
+in its config.json. The build trims and fades the WAV samples and embeds one MP3 per switch in ES modules.
 
 ## kbsim license
 

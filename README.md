@@ -1,4 +1,4 @@
-# ![Clackety](./assets/clackety.jpg)
+# ![Clackety](https://raw.githubusercontent.com/hunvreus/clackety/main/assets/clackety.jpg)
 
 Mechanical keyboard sounds for the web. Add press and release sounds to an editor,
 a typing game, or a whole page. Works with JavaScript and TypeScript, with no runtime
@@ -6,8 +6,11 @@ dependencies.
 
 ## Quick start
 
-Install with `npm install clackety` once published. For local development,
-run `npm pack` here and install the resulting .tgz in your application.
+Install the prebuilt package from the [GitHub release](https://github.com/hunvreus/clackety/releases/tag/v0.1.0).
+
+```sh
+npm install https://github.com/hunvreus/clackety/releases/download/v0.1.0/clackety-0.1.0.tgz
+```
 
 ```html
 <button id="sound">Enable sound</button>
@@ -81,11 +84,16 @@ latest selection takes effect. Loading failures reject the promise. Retry with
 - `novelkeys-cream`
 - `topre`
 
-Each switch is a separate dynamic import containing WAV data. Use an ESM
+Each built-in switch loads as one dynamic import containing a mono 96 kbps MP3. Use an ESM
 bundler with code splitting to load only the selected pack. All packs are
 included in the npm archive. No audio CDN or asset copy step is required.
-If your site uses Content Security Policy, allow data URLs in `connect-src`
-for built-in samples.
+Built-ins need MP3 decoding through Web Audio. They make no extra fetches for
+individual clips. Custom URL packs still use fetch.
+
+For fast first input, call `keyboard.preload()` when the editor opens, then
+`keyboard.enable()` on a user gesture. Each keyboard caches the two most recent
+built-in switches. A key held across a switch change keeps its original release
+sound. Custom recordings retain their original timing.
 
 ## Custom sounds
 
@@ -105,10 +113,14 @@ Relative URLs resolve against the page. Remote files require CORS access.
 
 ## Development
 
-Use Node 22.12+ and pnpm 10. Run `pnpm install`, then `pnpm demo` for the
+Use Node 22.12+, pnpm 10 and FFmpeg with libmp3lame (`brew install ffmpeg`
+on macOS). Only contributors rebuilding or testing the library need FFmpeg.
+Run `pnpm install`, then `pnpm demo` for the
 local switch tester. Run `pnpm typecheck` and `pnpm test` before packaging.
-The build generates typed modules from the original archives and compiles ESM
-and declarations to dist. Run `npm pack --dry-run` to review the release files.
+The build trims each original WAV near its attack, adds a short edge fade
+and separates clips by 10 ms before encoding each switch. Tests decode all
+clips and check boundaries and attack timing. The compiler writes ESM and
+declarations to dist. Run `npm pack --dry-run` to review the release files.
 
 ## License
 

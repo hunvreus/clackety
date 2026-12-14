@@ -7,21 +7,58 @@ type Samples<T> = { down: readonly T[]; up?: readonly T[] }
 /** A default sound and optional KeyboardEvent.code overrides. Samples are URLs. */
 export type SoundPack = { default: Samples<string> } & Record<string, Samples<string>>
 export type Switch = SwitchName | SoundPack
-export type Decoded = Map<string, Samples<AudioBuffer>>
+type Range = [start: number, length: number]
+export type Sprite = { data: string; keys: Record<string, Samples<Range>> }
+type Clip = { buffer: AudioBuffer; offset: number; duration?: number }
+export type Decoded = Map<string, Samples<Clip>>
+
+async function builtin(context: AudioContext, name: SwitchName): Promise<Decoded> {
+  if (!Object.hasOwn(catalog, name)) throw new RangeError('Unknown keyboard switch: ' + name)
+  const { data, keys } = (await catalog[name]()).default
+  const raw = atob(data)
+  const bytes = new Uint8Array(raw.length)
+  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i)
+  const buffer = await context.decodeAudioData(bytes.buffer)
+
+  // Untagged LAME frames have 576 encoder + 529 decoder delay samples.
+  // Store seconds so resampling to the output device doesn't change boundaries.
+  function clip([start, length]: Range): Clip {
+    return { buffer, offset: (start + 1105) / 44100, duration: length / 44100 }
+  }
+  const pack: Decoded = new Map()
+  for (const [key, samples] of Object.entries(keys)) {
+    pack.set(key, { down: samples.down.map(clip), up: samples.up?.map(clip) })
+  }
+  return pack
+}
 
 async function decode(context: AudioContext, url: string) {
   const response = await fetch(url)
   if (!response.ok) throw new Error('Cannot load sample (HTTP ' + response.status + ')')
-  return context.decodeAudioData(await response.arrayBuffer())
+  return { buffer: await context.decodeAudioData(await response.arrayBuffer()), offset: 0 }
 }
 
+// Keep only the two most recently selected built-ins for fast A/B switching.
+const recent = new WeakMap<AudioContext, Map<SwitchName, Promise<Decoded>>>()
+
 export async function load(context: AudioContext, selection: Switch): Promise<Decoded> {
-  if (typeof selection === 'string' && !Object.hasOwn(catalog, selection)) {
-    throw new RangeError('Unknown keyboard switch: ' + selection)
+  if (typeof selection === 'string') {
+    let packs = recent.get(context)
+    if (!packs) recent.set(context, packs = new Map())
+    const request = packs.get(selection) ?? builtin(context, selection)
+    packs.delete(selection)
+    packs.set(selection, request)
+    if (packs.size > 2) packs.delete(packs.keys().next().value!)
+    try {
+      return await request
+    } catch (error) {
+      if (packs.get(selection) === request) packs.delete(selection)
+      throw error
+    }
   }
-  const pack = typeof selection === 'string' ? (await catalog[selection]()).default : selection
+  const pack = selection
   if (!pack?.default?.down?.length) throw new TypeError('Expected default.down samples')
-  const cache = new Map<string, Promise<AudioBuffer>>()
+  const cache = new Map<string, Promise<Clip>>()
   function sample(url: string) {
     let buffer = cache.get(url)
     if (!buffer) {
@@ -49,25 +86,31 @@ for (const row of rows) {
   })
 }
 
-export function play(output: GainNode, pack: Decoded, code: string, phase: Phase, pitch: number, stereo: number) {
-  const key = code === 'NumpadEnter' ? 'Enter' : code
-  const sounds = (pack.get(code) ?? pack.get(key) ?? pack.get('default'))?.[phase]
-  if (!sounds?.length) return
-
+export function createPlayer(output: GainNode, pitch: number, stereo: number) {
   const context = output.context
-  const source = context.createBufferSource()
-  source.buffer = sounds[Math.floor(Math.random() * sounds.length)]!
-  source.playbackRate.value = 1 + (Math.random() * 2 - 1) * pitch
-  const gain = context.createGain()
-  gain.gain.value = phase === 'down' ? 1 : 0.75
-  source.connect(gain)
-  const pan = (positions.get(key) ?? 0) * stereo
-  if (pan) {
-    const panner = context.createStereoPanner()
-    panner.pan.value = pan
-    gain.connect(panner).connect(output)
-  } else {
-    gain.connect(output)
+  const release = context.createGain()
+  release.gain.value = 0.75
+  release.connect(output)
+
+  return (pack: Decoded, code: string, phase: Phase) => {
+    const key = code === 'NumpadEnter' ? 'Enter' : code
+    const sounds = (pack.get(code) ?? pack.get(key) ?? pack.get('default'))?.[phase]
+    if (!sounds?.length) return false
+
+    const clip = sounds[Math.floor(Math.random() * sounds.length)]!
+    const source = context.createBufferSource()
+    source.buffer = clip.buffer
+    source.playbackRate.value = 1 + (Math.random() * 2 - 1) * pitch
+    const destination = phase === 'down' ? output : release
+    const pan = stereo && (positions.get(key) ?? 0) * stereo
+    if (pan) {
+      const panner = context.createStereoPanner()
+      panner.pan.value = pan
+      source.connect(panner).connect(destination)
+    } else {
+      source.connect(destination)
+    }
+    source.start(0, clip.offset, clip.duration)
+    return true
   }
-  source.start()
 }

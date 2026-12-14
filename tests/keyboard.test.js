@@ -34,6 +34,7 @@ beforeEach(() => {
     }
     decodeAudioData(bytes) {
       decodes++
+      if (new Uint8Array(bytes)[0] === 255) return 'MP3'
       return new TextDecoder().decode(bytes.slice(0, 4))
     }
   }
@@ -44,15 +45,16 @@ const custom = {
   Space: { down: ['data:,tick'] },
 }
 
-test('all bundled switches decode WAVs and include releases', async () => {
+test('all bundled switches decode once each and include releases', async () => {
   const keyboard = clackety()
   for (const name of switches) {
     await keyboard.setSwitch(name)
     await keyboard.play('KeyA')
     await keyboard.play('Space', 'up')
   }
+  assert.equal(decodes, 10)
   assert.equal(switches.length, 10)
-  assert.deepEqual(played, Array(20).fill('RIFF'))
+  assert.deepEqual(played, Array(20).fill('MP3'))
   assert.equal(keyboard.enabled, false)
   await keyboard.destroy()
 })
@@ -135,5 +137,69 @@ test('enable waits for device startup when called during a gesture', async t => 
   await enabling
   key('KeyA')
   assert.deepEqual(played, ['tick'])
+  await keyboard.destroy()
+})
+
+test('built-in cache reuses two switches and evicts the least recently used', async () => {
+  const keyboard = clackety()
+  await keyboard.preload()
+  await keyboard.setSwitch('topre')
+  await keyboard.setSwitch('novelkeys-cream')
+  assert.equal(decodes, 2)
+  await keyboard.setSwitch('drop-holy-panda')
+  await keyboard.setSwitch('topre')
+  assert.equal(decodes, 4)
+  await keyboard.destroy()
+})
+
+test('a held key releases through the original pack and reuses gain nodes', async () => {
+  const keyboard = clackety({ target, switch: custom })
+  await keyboard.enable()
+  key('KeyA')
+  await keyboard.setSwitch('topre')
+  key('KeyA', 'keyup')
+  key('KeyA')
+  key('KeyA', 'keyup')
+  assert.deepEqual(played, ['tick', 'tock', 'MP3', 'MP3'])
+  assert.equal(gains.length, 2)
+  await keyboard.destroy()
+})
+
+test('loading across a key press never creates an orphan release', async () => {
+  const keyboard = clackety({ target, switch: custom })
+  const loading = keyboard.enable()
+  key('KeyA')
+  await loading
+  key('KeyA', 'keyup')
+  assert.deepEqual(played, [])
+  await keyboard.destroy()
+})
+
+test('failed built-in decodes can be retried', async () => {
+  const keyboard = clackety()
+  const decode = AudioContext.prototype.decodeAudioData
+  AudioContext.prototype.decodeAudioData = () => Promise.reject(new Error('decode failed'))
+  await assert.rejects(keyboard.preload(), /decode failed/)
+  AudioContext.prototype.decodeAudioData = decode
+  await keyboard.play()
+  assert.deepEqual(played, ['MP3'])
+  await keyboard.destroy()
+})
+
+test('a delayed resume only plays the latest tap of a repeated key', async () => {
+  const keyboard = clackety({ target, switch: custom })
+  const device = Promise.withResolvers()
+  AudioContext.prototype.resume = async function () {
+    await device.promise
+    this.state = 'running'
+  }
+  await keyboard.enable()
+  key('KeyA')
+  key('KeyA', 'keyup')
+  key('KeyA')
+  device.resolve()
+  await new Promise(resolve => setImmediate(resolve))
+  key('KeyA', 'keyup')
+  assert.deepEqual(played, ['tick', 'tock'])
   await keyboard.destroy()
 })

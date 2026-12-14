@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "description": "Mechanical keyboard sounds for the web, with lazy-loaded switches and no runtime dependencies.",
   "license": "MIT",
+  "repository": "github:hunvreus/clackety",
   "type": "module",
   "sideEffects": false,
   "files": ["dist", "NOTICE.md"],
