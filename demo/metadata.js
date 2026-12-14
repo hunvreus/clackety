@@ -1,0 +1,116 @@
+import { readFileSync } from 'node:fs'
+import { switches } from '../dist/index.js'
+
+const site = 'https://clackety.hunvreus.workers.dev/'
+const repo = 'https://github.com/hunvreus/clackety'
+const npm = 'https://www.npmjs.com/package/clackety'
+const title = 'Mechanical keyboard sounds for the web | Clackety'
+const description = `Try ${switches.length} keyboard sound packs in your browser. Clackety adds mechanical keyboard sounds to JavaScript and TypeScript apps with no runtime dependencies.`
+const image = site + 'social-card.jpg'
+const alt = 'Clackety above eight cream keys spelling CLACKETY and an orange speaker key.'
+const meta = {
+  description,
+  robots: 'index, follow, max-image-preview:large',
+  'og:type': 'website',
+  'og:site_name': 'Clackety',
+  'og:locale': 'en_US',
+  'og:url': site,
+  'og:title': title,
+  'og:description': description,
+  'og:image': image,
+  'og:image:type': 'image/jpeg',
+  'og:image:width': '1200',
+  'og:image:height': '630',
+  'og:image:alt': alt,
+  'twitter:card': 'summary_large_image',
+  'twitter:title': title,
+  'twitter:description': description,
+  'twitter:image': image,
+  'twitter:image:alt': alt,
+}
+const schema = {
+  '@context': 'https://schema.org',
+  '@type': 'SoftwareSourceCode',
+  name: 'Clackety',
+  description,
+  url: site,
+  image,
+  codeRepository: repo,
+  sameAs: npm,
+  programmingLanguage: ['JavaScript', 'TypeScript'],
+  runtimePlatform: 'Web browser',
+}
+
+function label(id) {
+  return id
+    .replaceAll('-', ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase())
+    .replace(/\b(Ibm|Skcm|Mx|Abs|Pbt)\b/g, (word) => word.toUpperCase())
+    .replace('Novelkeys', 'NovelKeys')
+    .replace('Type Joy', 'Type Joy · WebDevCody')
+}
+
+export default function metadata() {
+  return {
+    name: 'clackety-metadata',
+    transformIndexHtml(html) {
+      const options = switches.map((id) => `<option value="${id}">${label(id)}</option>`).join('')
+      return {
+        html: html
+          .replace('<!-- title -->', title)
+          .replace('<!-- count -->', String(switches.length))
+          .replace('<!-- switches -->', options),
+        tags: [
+          { tag: 'link', attrs: { rel: 'canonical', href: site } },
+          {
+            tag: 'link',
+            attrs: { rel: 'alternate', type: 'text/markdown', href: site + 'clackety.md' },
+          },
+          ...Object.entries(meta).map(([key, content]) => ({
+            tag: 'meta',
+            attrs: { [key.startsWith('og:') ? 'property' : 'name']: key, content },
+          })),
+          {
+            tag: 'script',
+            attrs: { type: 'application/ld+json' },
+            children: JSON.stringify(schema),
+          },
+        ].map((tag) => ({ ...tag, injectTo: 'head' })),
+      }
+    },
+    generateBundle() {
+      const emit = (fileName, source) => this.emitFile({ type: 'asset', fileName, source })
+      const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8')
+      const docs = readme.slice(readme.indexOf('## Quick start'), readme.indexOf('## Development'))
+      emit(
+        'clackety.md',
+        `# Clackety\n\n${description}\n\n[Interactive keyboard](${site}) · [npm](${npm}) · [Source](${repo})\n\n${docs}[Sound licenses](${repo}/blob/main/NOTICE.md)\n`,
+      )
+      emit(
+        'llms.txt',
+        `# Clackety
+
+> ${description}
+
+Use Clackety for keyboard sounds inside a web page. It requires Web Audio and a user gesture. It does not listen to typing in other apps.
+
+## Resources
+
+- [Interactive demo](${site})
+- [Installation, API, switch names and custom samples](${site}clackety.md)
+- [npm package](${npm})
+- [Source code](${repo})
+- [Sound licenses](${repo}/blob/main/NOTICE.md)
+`,
+      )
+      emit(
+        'robots.txt',
+        `# Markdown: ${site}clackety.md\n# Guide: ${site}llms.txt\nUser-agent: *\nAllow: /\n\nSitemap: ${site}sitemap.xml\n`,
+      )
+      emit(
+        'sitemap.xml',
+        `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${site}</loc></url></urlset>\n`,
+      )
+    },
+  }
+}

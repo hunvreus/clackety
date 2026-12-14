@@ -75,16 +75,16 @@ header p,
   container-type: inline-size;
   border-radius: 30px;
   padding: 2.2% 2.25% 3%;
-  background: linear-gradient(160deg, #ede1cc, #d9c8af);
+  background: linear-gradient(164deg, #f2e3cb, #d4bb99);
   box-shadow:
     inset 0 2px 2px #fff9e9,
     inset 0 -4px 6px #aa9579,
-    0 6px #b6a083,
+    0 6px #b19776,
     0 7px #816e56,
-    0 13px #ae987b,
+    0 13px #a68a68,
     0 15px 2px #877357,
     0 18px 9px -1px #3c250b69,
-    4px 29px 32px -8px #36230f4d;
+    6px 28px 26px -7px #40270e59;
   user-select: none;
   -webkit-user-select: none;
 }
@@ -114,12 +114,12 @@ header p,
   --gap: 0.32cqw;
   display: grid;
   gap: var(--gap);
-  padding: 0.42cqw;
+  padding: 0.65cqw;
   border-radius: 1.65cqw;
-  background: #312518;
+  background: #372517;
   box-shadow:
-    0 -3px 3px #958472,
-    0 2px 2px #fff9ea,
+    0 -3px 4px #967756,
+    0 2px 2px #fff4da,
     inset 0 0 5px #1e150b;
 }
 .row {
@@ -132,7 +132,7 @@ header p,
   --upper: #ecdbc0;
   --left: #ead9b9;
   --right: #c5ae8b;
-  --bottom: #a18a68;
+  --bottom: #98734e;
   position: relative;
   min-width: 0;
   height: 6.04cqw;
@@ -170,7 +170,8 @@ header p,
   border-radius: inherit;
   pointer-events: none;
   background:
-    linear-gradient(0deg, var(--bottom), transparent 26%),
+    linear-gradient(0deg, var(--bottom), transparent 29%),
+    linear-gradient(74deg, #46210940 7%, transparent 14%, transparent 80%, #46210922 96%),
     linear-gradient(108deg, var(--left) 5%, var(--hi) 23%, var(--face) 63%, var(--right) 89%);
   box-shadow:
     inset 0.08cqw 0.09cqw 0.18cqw #fff7,
@@ -187,18 +188,18 @@ header p,
 }
 .face {
   position: absolute;
-  inset: 0.29cqw 0.55cqw 1.19cqw;
+  inset: 0.34cqw 0.61cqw 1.33cqw;
   display: grid;
   place-items: center;
-  border-radius: 0.77cqw;
+  border-radius: 0.98cqw;
   background:
-    linear-gradient(148deg, #fff1, transparent 45%),
+    radial-gradient(ellipse at 52% 40%, #5930000d, transparent 70%),
     linear-gradient(var(--upper), var(--face) 63%, var(--hi));
   box-shadow:
-    0 -0.06cqw 0.13cqw #fff9,
+    0 -0.08cqw 0.14cqw #fffa,
     0 0.13cqw 0.32cqw #fff3,
-    inset 0 0.09cqw 0.23cqw #563c2317;
-  font-weight: 720;
+    inset 0 0.11cqw 0.34cqw #563c232d;
+  font-weight: 770;
   font-size: 2.08cqw;
   line-height: 1;
   letter-spacing: -0.035em;
@@ -332,8 +333,9 @@ h2 {
   font-size: clamp(60px, 6vw, 84px);
 }
 #install p {
-  font-size: 17px;
-  margin: 16px auto;
+  max-width: 56ch;
+  font-size: 18px;
+  margin: 18px auto;
 }
 .snippet {
   display: flex;
@@ -367,7 +369,7 @@ code b {
   color: #cac29d;
 }
 .snippet .btn {
-  @apply h-8 border-white/25 bg-transparent text-xs hover:bg-white/10;
+  @apply h-10 border-white/25 bg-transparent text-xs hover:bg-white/10;
   background-image: none;
   box-shadow: none;
   min-width: 76px;

@@ -3,12 +3,9 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta
-      name="description"
-      content="Try 23 keyboard sound packs in your browser. Bring their sounds to any JavaScript or TypeScript app with Clackety."
-    />
-    <meta name="theme-color" content="#f6f1e7" />
-    <title>Clackety — Mechanical keyboard sounds for the web</title>
+    <meta name="theme-color" content="#f7f2e8" />
+    <title><!-- title --></title>
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="icon" href="/mark.svg" />
     <link rel="preload" href="/fonts/plex-mono.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="./style.css" />
@@ -34,7 +31,9 @@
               <svg viewBox="0 0 20 20"><path d="m8 5 5 5-5 5" /></svg>
             </button>
           </div>
-          <select class="select" id="switch" aria-label="Keyboard switch"></select>
+          <select class="select" id="switch" aria-label="Keyboard switch">
+            <!-- switches -->
+          </select>
           <button class="btn" id="preview" aria-label="Play sample">
             <svg viewBox="0 0 20 20">
               <path d="M5.75 4.35v11.3L15.5 10Z" fill="currentColor" stroke="none" />
@@ -45,12 +44,16 @@
       </section>
       <section id="install">
         <h2>Install</h2>
-        <p>Add Clackety to your JavaScript or TypeScript project.</p>
+        <p>
+          Clackety is a JavaScript and TypeScript library with
+          <!-- count -->
+          keyboard sound packs and no runtime dependencies.
+        </p>
         <div class="snippet">
           <pre><code>npm install clackety</code></pre>
           <button class="btn">Copy</button>
         </div>
-        <p>Enable sound on a click or tap. The example uses your selected switch.</p>
+        <p>Browsers require a user gesture to start audio. Enable sound on a click or tap.</p>
         <div class="snippet">
           <pre><code><b>import</b> { clackety } <b>from</b> <em>'clackety'</em>
 
@@ -60,6 +63,7 @@ document.querySelector(<em>'button'</em>).addEventListener(<em>'click'</em>, () 
 })</code></pre>
           <button class="btn">Copy</button>
         </div>
+        <p>Clackety uses Web Audio in the current page. It won’t play sounds in other apps.</p>
         <nav>
           <a class="btn" data-variant="outline" href="https://github.com/hunvreus/clackety#options">
             <svg aria-hidden="true" viewBox="0 0 24 24">

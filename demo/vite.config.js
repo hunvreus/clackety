@@ -1,4 +1,6 @@
 import { defineConfig } from 'vite'
 import tailwindcss from '@tailwindcss/vite'
 
-export default defineConfig({ plugins: [tailwindcss()] })
+import metadata from './metadata.js'
+
+export default defineConfig({ plugins: [tailwindcss(), metadata()] })

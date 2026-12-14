@@ -163,18 +163,6 @@ window.addEventListener('blur', () => {
   returning.clear()
   for (const button of keys.values()) button.classList.remove('pressed')
 })
-for (const id of switches) {
-  const name = id.replaceAll('-', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase())
-  select.add(
-    new Option(
-      name
-        .replace(/\b(Ibm|Skcm|Mx|Abs|Pbt)\b/g, (word) => word.toUpperCase())
-        .replace('Novelkeys', 'NovelKeys')
-        .replace('Type Joy', 'Type Joy · WebDevCody'),
-      id,
-    ),
-  )
-}
 // Keep native keyboard navigation, but let typing resume after a pointer selection.
 let pointerSelection = false
 select.onpointerdown = () => {

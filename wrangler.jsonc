@@ -1,5 +1,10 @@
 {
   "name": "clackety",
   "compatibility_date": "2026-12-08",
-  "assets": { "directory": "./site-dist" }
+  "main": "demo/worker.js",
+  "assets": {
+    "directory": "./site-dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/"]
+  }
 }
