@@ -1,38 +1,100 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Clackety • Switch tester</title>
-  <style>
-    * { box-sizing: border-box }
-    body { background: #f3f1ea; color: #292925; font: 16px system-ui; margin: 0 }
-    main { max-width: 730px; margin: 10vh auto; padding: 24px }
-    header, footer, section { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap }
-    h1 { font: bold clamp(44px, 10vw, 72px)/1 Georgia; letter-spacing: -.06em; margin: 0 }
-    h1 span { color: #c54221 }
-    label, footer { font: 13px ui-monospace, monospace }
-    label { display: grid; gap: 9px }
-    button, select, textarea { font: inherit; color: inherit; border: 1px solid #b8b5ab; border-radius: 9px; background: #fffef9; padding: 12px }
-    button { background: #c54221; color: white; border-color: #a83216; cursor: pointer; box-shadow: 0 3px #8a2c15; font-weight: 600 }
-    button:active { transform: translateY(2px); box-shadow: none }
-    input { accent-color: #c54221; margin: 0 }
-    textarea { width: 100%; margin: 32px 0 24px; resize: vertical; min-height: 230px; padding: 24px; font: 20px/1.6 ui-monospace, monospace; caret-color: #c54221 }
-    :focus-visible { outline: 2px solid #c54221; outline-offset: 3px }
-    footer { border-top: 1px solid #ccc9c0; padding-top: 20px; margin-top: 36px; color: #625f57 }
-  </style>
-</head>
-<body>
-  <main>
-    <header><h1>Clackety<span>.</span></h1><button id="toggle">Enable sound</button></header>
-    <textarea aria-label="Typing area" placeholder="Type here to try a switch…" spellcheck="false"></textarea>
-    <section>
-      <label>Switch<select></select></label>
-      <label>Volume<input id="volume" type="range" value="50"></label>
-      <button id="preview">Preview ↵</button>
-    </section>
-    <footer><output>Sound off</output><span>Web Audio · 10 switches</span></footer>
-  </main>
-  <script type="module" src="./main.js"></script>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Try ten mechanical keyboard sounds in your browser. Add Clackety to any JavaScript or TypeScript project."
+    />
+    <title>Clackety — Mechanical keyboard sounds for the web</title>
+    <link rel="stylesheet" href="./style.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%23e54e0b'/%3E%3Ctext x='9' y='30' font-size='28' fill='white' font-weight='bold'%3EC%3C/text%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <header>
+      <a class="mark" href="https://github.com/hunvreus/clackety/releases/tag/v0.1.0"
+        ><i></i> v0.1.0</a
+      >
+      <nav>
+        <a href="#install">Get started ↓</a
+        ><a href="https://github.com/hunvreus/clackety">GitHub ↗</a>
+      </nav>
+    </header>
+    <main>
+      <h1>Clackety<span>.</span></h1>
+      <p>Mechanical keyboard sounds for the web.</p>
+      <div class="paper">
+        <textarea
+          rows="1"
+          aria-label="Try typing"
+          placeholder="Type here or tap the keys below"
+          spellcheck="false"
+          autocomplete="off"
+          autocapitalize="off"
+        ></textarea>
+        <button id="clear" hidden>Clear</button>
+      </div>
+      <section class="board" aria-label="Interactive keyboard">
+        <div id="keys"></div>
+        <i></i>
+      </section>
+      <div class="controls">
+        <label
+          >Switch
+          <select aria-label="Switch"></select
+        ></label>
+        <div class="volume">
+          <button id="mute" aria-label="Mute sound">
+            <svg
+              viewBox="0 0 24 24"
+              width="20"
+              height="20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+            >
+              <path d="M3 9h4l5-4v14l-5-4H3Z" fill="currentColor" />
+              <path id="waves" d="M16 8q4 4 0 8m3-11q7 7 0 14" />
+            </svg>
+          </button>
+          <input type="range" aria-label="Volume" value="55" />
+        </div>
+        <button id="preview">▶ &nbsp;Play sample</button>
+      </div>
+      <output role="status"></output>
+      <section id="install">
+        <h2>Get started<span>.</span></h2>
+        <p>Install the GitHub release in your JavaScript or TypeScript project.</p>
+        <div class="snippet">
+          <pre><code>npm install https://github.com/hunvreus/clackety/releases/download/v0.1.0/clackety-0.1.0.tgz</code></pre>
+          <button>Copy</button>
+        </div>
+        <p>Enable sound from a click or tap. This example uses your selected switch.</p>
+        <div class="snippet">
+          <pre><code>import { clackety } from 'clackety'
+
+const keyboard = clackety({ switch: '<span id="chosen">novelkeys-cream</span>' })
+document.querySelector('button').addEventListener('click', () => {
+  keyboard.enable()
+})</code></pre>
+          <button>Copy</button>
+        </div>
+        <p>
+          Pass a <code>target</code> to limit playback to one editor. Call
+          <code>keyboard.destroy()</code> when you’re done.
+        </p>
+        <a href="https://github.com/hunvreus/clackety#options">Explore the API ↗</a>
+      </section>
+    </main>
+    <footer>
+      <a href="https://github.com/hunvreus/clackety/blob/main/LICENSE">MIT license</a
+      ><a href="https://github.com/hunvreus/clackety/blob/main/NOTICE.md">Sound credits ↗</a>
+    </footer>
+    <script type="module" src="./main.js"></script>
+  </body>
 </html>

@@ -4,6 +4,8 @@ Mechanical keyboard sounds for the web. Add press and release sounds to an edito
 a typing game, or a whole page. Works with JavaScript and TypeScript, with no runtime
 dependencies.
 
+[Try the interactive keyboard](https://clackety.hunvreus.workers.dev/)
+
 ## Quick start
 
 Install the prebuilt package from the [GitHub release](https://github.com/hunvreus/clackety/releases/tag/v0.1.0).
@@ -121,6 +123,10 @@ The build trims each original WAV near its attack, adds a short edge fade
 and separates clips by 10 ms before encoding each switch. Tests decode all
 clips and check boundaries and attack timing. The compiler writes ESM and
 declarations to dist. Run `npm pack --dry-run` to review the release files.
+
+## Demo
+
+Run `pnpm build:demo` to generate the static site in `site-dist/`. The Cloudflare Worker serves only this directory.
 
 ## License
 
