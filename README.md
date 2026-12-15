@@ -134,11 +134,11 @@ Relative URLs resolve against the page. Remote files require CORS access.
 
 [Download the Chrome preview](https://clackety.dev/clackety-chrome.zip) and unzip it into a permanent folder. In desktop Chrome, open `chrome://extensions`, enable **Developer mode**, click **Load unpacked** and select the folder containing `manifest.json`.
 
-For development, run `pnpm build:extension` after setup and load `extension/dist/`. Reload the extension after rebuilding.
+For development, run `pnpm build:extension` after setup and load `extension/dist/`. Reload the extension after rebuilding. When upgrading from 0.2.0 or earlier, refresh previously open websites once to clear old sound listeners.
 
 Choose **Some sites** and click **Add this site** on each site you want to hear.
 Choose **Allow** in Chrome’s permission prompt. The site is saved even if the popup closes.
-Use the trash button to remove a site. Choose **All sites** to play everywhere Chrome allows.
+Use the trash button to remove a site. Choose **All sites** to play everywhere Chrome allows. If prompted, click **Allow access to all sites** and approve Chrome’s request. Your saved sites remain available when you switch back.
 When switching back, click **Restore site access** if Chrome needs access again.
 The toolbar key is orange when sounds are enabled on the current site and gray when paused or inactive.
 Use the on/off switch or **Alt+Shift+K** (**Option+Shift+K** on Mac) to pause or resume typing sounds. The switch updates even when the popup is open. Check `chrome://extensions/shortcuts` to change the shortcut or assign it if Chrome left it blank.
@@ -174,6 +174,8 @@ declarations to dist. Run `npm pack --dry-run` to review the release files.
 - `assets/` holds artwork. Build scripts and tests live in `scripts/` and `tests/`.
 
 ## Website
+
+On the [demo](https://clackety.dev/), click the speaker to adjust **Volume** or uncheck **Stereo** for mono. The website remembers both preferences in this browser, independently of the extension.
 
 Run `pnpm build:demo` to generate the static site in `site/dist/`. Tailwind compiles the Basecoat controls at build time. The build generates the switch list, social metadata, sitemap, robots.txt, llms.txt and a Markdown guide from the catalog and README. Cloudflare serves static assets directly. Page visits on www and the original workers.dev host redirect to https://clackety.dev. The homepage Worker also serves the guide for requests that prefer `text/markdown`.
 

@@ -92,7 +92,7 @@ for (const row of rows) {
   })
 }
 
-export function createPlayer(output: GainNode, pitch: number) {
+export function createPlayer(output: GainNode, pitch: number, stereo: number) {
   const context = output.context
   const release = context.createGain()
   release.gain.value = 0.75
@@ -101,7 +101,16 @@ export function createPlayer(output: GainNode, pitch: number) {
   // The keyboard has a small fixed set of pan positions. Reuse the routing
   // across overlapping notes, keeping the quieter releases on their own bus.
   const routes = {down: new Map<number, StereoPannerNode>(), up: new Map<number, StereoPannerNode>()}
-  return (pack: Decoded, code: string, phase: Phase, stereo: number) => {
+  function setStereo(width: number) {
+    if (width === stereo) return
+    stereo = width
+    // Update ringing notes too, even if there are no more keystrokes.
+    for (const bus of [routes.down, routes.up]) {
+      for (const [position, panner] of bus) panner.pan.value = stereo ? position * stereo : 0
+    }
+  }
+
+  function play(pack: Decoded, code: string, phase: Phase) {
     const key = code === 'NumpadEnter' ? 'Enter' : code
     const sounds = (pack.get(code) ?? pack.get(key) ?? pack.get('default'))?.[phase]
     if (!sounds?.length) return false
@@ -113,15 +122,12 @@ export function createPlayer(output: GainNode, pitch: number) {
     const destination = phase === 'down' ? output : release
     const position = stereo && positions.get(key)
     if (position) {
-      const pan = position * stereo
       let panner = routes[phase].get(position)
       if (!panner) {
         panner = context.createStereoPanner()
-        panner.pan.value = pan
+        panner.pan.value = position * stereo
         panner.connect(destination)
         routes[phase].set(position, panner)
-      } else if (panner.pan.value !== Math.fround(pan)) {
-        panner.pan.value = pan
       }
       source.connect(panner)
     } else {
@@ -130,4 +136,5 @@ export function createPlayer(output: GainNode, pitch: number) {
     source.start(0, clip.offset, clip.duration)
     return true
   }
+  return { play, setStereo }
 }

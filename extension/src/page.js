@@ -22,7 +22,15 @@ export async function attach() {
       if (voice === next) voice = undefined
     })
   }
+  const listeners = new AbortController()
+  const { signal } = listeners
   function choose(el) {
+    // Chrome leaves old DOM listeners in open tabs after an extension reload.
+    if (!chrome.runtime?.id) {
+      listeners.abort()
+      prepare(undefined)
+      return
+    }
     if (editable(el) && !document.hidden) return selected(settings, site)
   }
   function reset() {
@@ -37,15 +45,15 @@ export async function attach() {
     if (selected(previous, site) !== selected(settings, site)) reset()
   })
   reset()
-  document.addEventListener('visibilitychange', reset)
-  window.addEventListener('blur', () => held.clear())
+  document.addEventListener('visibilitychange', reset, { signal })
+  window.addEventListener('blur', () => held.clear(), { signal })
   window.addEventListener(
     'focusin',
     (event) => {
       held.clear()
       prepare(choose(event.composedPath()[0]))
     },
-    true,
+    { capture: true, signal },
   )
   window.addEventListener(
     'keydown',
@@ -66,7 +74,7 @@ export async function attach() {
       held.add(event.code)
       void sound.play(event.code).catch(() => held.clear())
     },
-    true,
+    { capture: true, signal },
   )
   window.addEventListener(
     'keyup',
@@ -74,6 +82,6 @@ export async function attach() {
       if (event.isTrusted && held.delete(event.code) && sound && choose(event.composedPath()[0]) === voice)
         void sound.play(event.code, 'up').catch(() => {})
     },
-    true,
+    { capture: true, signal },
   )
 }

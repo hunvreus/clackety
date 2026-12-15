@@ -54,18 +54,33 @@
         </div>
         <p class="hint">Type anywhere or tap a key to try it.</p>
         <div class="controls">
-          <div class="button-group">
-            <button class="btn" data-variant="outline" id="prev" aria-label="Previous switch">
-              <!-- icon:left -->
-            </button>
-            <button class="btn" data-variant="outline" id="next" aria-label="Next switch">
-              <!-- icon:right -->
-            </button>
+          <div class="playback">
+            <div class="button-group">
+              <button class="btn" data-variant="outline" id="prev" aria-label="Previous switch">
+                <!-- icon:left -->
+              </button>
+              <button class="btn" data-variant="outline" id="next" aria-label="Next switch">
+                <!-- icon:right -->
+              </button>
+            </div>
+            <select class="select" id="switch" aria-label="Keyboard switch">
+              <!-- switches -->
+            </select>
           </div>
-          <select class="select" id="switch" aria-label="Keyboard switch">
-            <!-- switches -->
-          </select>
-          <button class="btn" id="preview" aria-label="Play sample"></button>
+          <div class="audio-controls">
+            <div class="volume-control">
+              <button class="btn" id="speaker" aria-label="Volume and stereo" aria-expanded="false" aria-controls="volume-panel">
+                <!-- icon:speaker --><!-- icon:muted -->
+              </button>
+              <div class="mix" id="volume-panel" role="group" aria-label="Sound settings" hidden>
+                <label for="volume">Volume</label>
+                <input type="range" id="volume" min="0" max="100" value="55" />
+                <span id="percent" aria-hidden="true">55%</span>
+                <label for="stereo">Stereo <input type="checkbox" id="stereo" checked /></label>
+              </div>
+            </div>
+            <button class="btn" id="preview" aria-label="Play sample"></button>
+          </div>
           <output role="status"></output>
         </div>
       </section>
@@ -101,7 +116,7 @@
               <li>Open a website and select <b>Clackety</b> in Chrome’s Extensions menu.</li>
               <li>Choose a keyboard and press <b>Play</b>. Adjust <b>Volume</b> or uncheck <b>Stereo</b> to center the sound.</li>
               <li>
-                Choose <b>All sites</b>, or choose <b>Some sites</b> and click <b>Add this site</b>.
+                Choose <b>All sites</b> and grant access, or choose <b>Some sites</b> and click <b>Add this site</b>.
               </li>
             </ol>
           </div>

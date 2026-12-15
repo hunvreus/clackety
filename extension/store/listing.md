@@ -9,7 +9,7 @@ Give your keyboard a little character. Clackety plays mechanical keyboard sounds
 
 Pick from 23 keyboards, from Cherry MX Black to IBM Buckling Spring. Press Play to hear a sample. Adjust the volume or turn off stereo to center the sound.
 
-Want sound in your notes and email? Choose Some sites, then click Add this site on each one. Choose All sites if you want sounds wherever Chrome allows extensions to run.
+Want sound in your notes and email? Choose Some sites, then click Add this site on each one. Choose All sites and grant access if you want sounds wherever Chrome allows extensions to run.
 
 The toolbar key turns orange when Clackety is active on the current site. Pause or resume with the switch or press Alt+Shift+K (Option+Shift+K on Mac).
 
@@ -41,11 +41,11 @@ No account or login required.
 1. Open https://www.wikipedia.org/ and open Clackety from the extensions menu. Choose a keyboard and press Play. Change Volume, uncheck Stereo and press Play again to hear the centered sound.
 2. Select Some sites, click Add this site and allow Chrome's site permission. Type in the search box. The toolbar key should be orange when enabled.
 3. Toggle the switch off and type again. Resume with the switch or Alt+Shift+K (Option+Shift+K on Mac) if assigned. With the popup open, check that the switch follows the shortcut. Reopen the popup to verify that Volume and Stereo were saved.
-4. Remove the site using its trash button. Sounds should stop. All sites is optional and requests wider access. Use regular top-level web pages for testing.
+4. To test All sites, choose it with a site still saved, click Allow access to all sites if shown and approve the optional wider access. Switch back to Some sites to verify the saved list. Use regular top-level web pages for testing.
 
 ## Submission checklist
 
-1. Use the matching [GitHub extension release](https://github.com/hunvreus/clackety/releases/tag/extension-v0.2.0) for `clackety.zip` and `icon-128.png`. Verify them with `shasum -a 256 -c SHA256SUMS`. For a local build, run `pnpm build:store` at the repository root. In the [developer dashboard](https://chrome.google.com/webstore/devconsole), verify the publisher contact email and create a new item with **clackety.zip** only. If the item already exists, use **Package → Upload new package** on that item instead. Google requires an increased manifest version for updates.
+1. Use the matching [GitHub extension release](https://github.com/hunvreus/clackety/releases) for `clackety.zip` and `icon-128.png`. Verify them with `shasum -a 256 -c SHA256SUMS`. For a local build, run `pnpm build:store` at the repository root. In the [developer dashboard](https://chrome.google.com/webstore/devconsole), verify the publisher contact email and create a new item with **clackety.zip** only. If the item already exists, use **Package → Upload new package** on that item instead. Google requires an increased manifest version for updates.
 2. Use **icon-128.png** and choose one to five screenshots. Use the three 1280×800 screenshots in **images/** in numbered order. The first illustrates the keyboard sounds. The other two show the actual popup with example sites and the pause shortcut. The 440×280 small and 1400×560 marquee promo tiles are optional.
 3. Enter the listing, privacy practices, reviewer instructions and distribution choices. Preview the listing. Choose deferred publishing if you want to control when it goes live after review.
 4. Once public, configure CLACKETY_STORE_ID for the redesigned site using the assigned ID and deploy it. Verify the store link and installation detection.

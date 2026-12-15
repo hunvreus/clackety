@@ -11,6 +11,7 @@ const storedSettings = chrome.storage.local.get('settings')
 let site, settings, sample
 let previewId = 0
 let missing = []
+let requestingAll = false
 chrome.commands.getAll().then((commands) => {
   const shortcut = commands.find((c) => c.name === 'toggle')?.shortcut
   if (!shortcut) return
@@ -33,8 +34,9 @@ function render() {
   $('stereo').checked = settings.stereo
   $('volume').value = Math.round(settings.volume * 100)
   updateAudio()
-  $('mode').value = settings.everywhere ? 'all' : 'some'
-  $('sites').hidden = settings.everywhere
+  $('mode').value = settings.everywhere || requestingAll ? 'all' : 'some'
+  $('allow-all').hidden = !requestingAll
+  $('sites').hidden = settings.everywhere || requestingAll
   $('add').hidden = settings.sites.includes(site)
   $('add').disabled = !site
   $('add').title = site ? '' : 'Clackety can only be added to regular websites.'
@@ -42,7 +44,7 @@ function render() {
   $('restore').hidden = true
   missing = []
   $('saved').replaceChildren()
-  if (settings.everywhere) return
+  if (settings.everywhere || requestingAll) return
 
   for (const origin of settings.sites) {
     const row = document.createElement('li')
@@ -96,6 +98,7 @@ function action(fn) {
 async function grantAccess(site) {
   const result = await chrome.runtime.sendMessage({ type: 'grant-access', site })
   if (result.error) throw new Error(result.error)
+  if (site === null) requestingAll = false
   settings = result.settings
   render()
 }
@@ -158,11 +161,33 @@ $('add').onclick = action(async () => {
   if (!site || settings.sites.includes(site)) return
   await grantAccess(site)
 })
+// A native select can lose user activation before Chrome receives the request.
+// Use a direct click for new grants and keep the saved site list until approval.
+$('allow-all').onclick = action(async () => {
+  $('allow-all').disabled = $('mode').disabled = true
+  try {
+    await grantAccess(null)
+  } finally {
+    $('allow-all').disabled = $('mode').disabled = false
+  }
+})
 $('mode').onchange = action(async () => {
-  if ($('mode').value === 'all') return grantAccess(null)
-  await chrome.permissions.remove({ origins: all })
-  settings.everywhere = false
-  await save()
+  $('mode').disabled = true
+  try {
+    if ($('mode').value === 'all') {
+      requestingAll = !(await chrome.permissions.contains({ origins: all }))
+      if (requestingAll) return render()
+      settings.everywhere = true
+    } else {
+      requestingAll = false
+      if (!settings.everywhere) return render()
+      await chrome.permissions.remove({ origins: all })
+      settings.everywhere = false
+    }
+    await save()
+  } finally {
+    $('mode').disabled = false
+  }
 })
 
 // Render the shell without waiting for the browser or fetching audio modules.

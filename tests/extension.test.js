@@ -241,7 +241,8 @@ test('store artwork has the expected dimensions and opaque RGB format', () => {
   }
 })
 
-test('the open popup follows the shortcut and keeps pause when saving volume', async (t) => {
+test('the popup preserves pause and saved sites across audio and access changes', async (t) => {
+  let allowed = false, approved = false
   let changed, saved
   const controls = {}
   globalThis.document = {
@@ -254,8 +255,21 @@ test('the open popup follows the shortcut and keeps pause when saving volume', a
   globalThis.chrome = {
     tabs: { query: async () => [{ url: site }] },
     commands: { getAll: async () => [] },
+    permissions: {
+      contains: async () => allowed,
+      remove: async () => { allowed = false },
+    },
+    runtime: {
+      sendMessage: async (request) => {
+        assert.deepEqual(request, { type: 'grant-access', site: null })
+        if (!approved) return { error: 'Site access was declined.' }
+        allowed = true
+        saved.everywhere = true
+        return { settings: structuredClone(saved) }
+      },
+    },
     storage: { local: {
-      get: async () => ({ settings: { ...defaults } }),
+      get: async () => ({ settings: structuredClone(saved ?? defaults) }),
       set: async ({ settings }) => { saved = structuredClone(settings) },
       onChanged: { addListener(fn) { changed = fn } },
     } },
@@ -276,4 +290,30 @@ test('the open popup follows the shortcut and keeps pause when saving volume', a
   assert.equal(saved.volume, 0.8)
   changed({ settings: { newValue: { ...saved, paused: false } } })
   assert.equal(controls.power.checked, true)
+  controls.mode.value = 'all'
+  await controls.mode.onchange()
+  assert.equal(controls['allow-all'].hidden, false)
+  assert.equal(controls.sites.hidden, true)
+  assert.equal(saved.everywhere, false)
+  controls.mode.value = 'some'
+  await controls.mode.onchange()
+  assert.equal(controls.sites.hidden, false)
+  controls.mode.value = 'all'
+  await controls.mode.onchange()
+  await controls['allow-all'].onclick()
+  assert.equal(saved.everywhere, false)
+  assert.equal(controls['allow-all'].disabled, false)
+  assert.match(controls.status.textContent, /declined/)
+  approved = true
+  await controls['allow-all'].onclick()
+  assert.equal(saved.everywhere, true)
+  assert.equal(controls['allow-all'].hidden, true)
+  controls.mode.value = 'some'
+  await controls.mode.onchange()
+  assert.equal(saved.everywhere, false)
+  allowed = true
+  controls.mode.value = 'all'
+  await controls.mode.onchange()
+  assert.equal(saved.everywhere, true)
+  assert.equal(controls['allow-all'].hidden, true)
 })

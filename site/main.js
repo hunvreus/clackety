@@ -33,7 +33,62 @@ const select = $('select')
 const preview = $('#preview')
 const status = $('output')
 let current = select.querySelector('option[selected]').value
-const sound = clackety({ switch: current, volume: 0.55, stereo: 0.6 })
+const volume = $('#volume')
+const stereo = $('#stereo')
+const percent = $('#percent')
+const speaker = $('#speaker')
+const panel = $('#volume-panel')
+const volumeControl = $('.volume-control')
+
+function showVolume(open) {
+  panel.hidden = !open
+  speaker.setAttribute('aria-expanded', String(open))
+  if (open) {
+    const room = window.innerHeight - speaker.getBoundingClientRect().bottom
+    panel.classList.toggle('above', room < panel.offsetHeight + 16)
+    volume.focus({ preventScroll: true })
+  }
+}
+speaker.onclick = () => showVolume(panel.hidden)
+function dismissVolume(event) {
+  if (!panel.hidden && !volumeControl.contains(event.target)) showVolume(false)
+}
+document.addEventListener('pointerdown', dismissVolume)
+document.addEventListener('focusin', dismissVolume)
+
+try {
+  const saved = JSON.parse(localStorage.getItem('clackety-audio'))
+  if (Number.isInteger(saved?.volume) && saved.volume >= 0 && saved.volume <= 100)
+    volume.value = saved.volume
+  if (typeof saved?.stereo === 'boolean') stereo.checked = saved.stereo
+} catch {
+  // Use the markup defaults when storage is unavailable or invalid.
+}
+
+const sound = clackety({ switch: current })
+function applyMix() {
+  percent.textContent = volume.value + '%'
+  volume.style.setProperty('--level', percent.textContent)
+  volume.setAttribute('aria-valuetext', percent.textContent)
+  speaker.classList.toggle('muted', volume.valueAsNumber === 0)
+  speaker.setAttribute('aria-label', 'Volume ' + percent.textContent + (stereo.checked ? ', stereo' : ', mono'))
+  sound.setVolume(volume.valueAsNumber / 100)
+  sound.setStereo(stereo.checked ? 0.6 : 0)
+}
+function saveMix() {
+  applyMix()
+  try {
+    localStorage.setItem('clackety-audio', JSON.stringify({
+      volume: volume.valueAsNumber,
+      stereo: stereo.checked,
+    }))
+  } catch {
+    // Audio controls still work without storage.
+  }
+}
+applyMix()
+volume.oninput = applyMix
+volume.onchange = stereo.onchange = saveMix
 const keys = new Map()
 const held = new Map()
 const started = new Map()
@@ -173,7 +228,13 @@ for (const row of rows) {
 
 document.addEventListener('keydown', (event) => {
   if (event.isComposing) return
+  if (!panel.hidden && event.key === 'Escape') {
+    showVolume(false)
+    speaker.focus()
+    return
+  }
   if (event.target.matches('select')) return
+  if (event.target.matches('input') && !/^(Key|Digit)/.test(event.code)) return
   if (event.target.closest('button,a') && ['Space', 'Enter'].includes(event.code)) return
   if (event.metaKey || event.ctrlKey || event.altKey) {
     if (/^(Meta|Control|Alt)/.test(event.code)) press(event.code, event.code)

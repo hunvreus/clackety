@@ -44,7 +44,7 @@ export function clackety(options: Options = {}): Keyboard {
   let selection = options.switch ?? 'novelkeys-cream'
   let context: AudioContext | undefined
   let output: GainNode | undefined
-  let play: ReturnType<typeof createPlayer> | undefined
+  let player: ReturnType<typeof createPlayer> | undefined
   let pack: Decoded | undefined
   let active: Promise<void> | undefined
   let pending: Promise<void> | undefined
@@ -60,7 +60,7 @@ export function clackety(options: Options = {}): Keyboard {
       output = context.createGain()
       output.gain.value = volume
       output.connect(context.destination)
-      play = createPlayer(output, pitch)
+      player = createPlayer(output, pitch, stereo)
     }
     return context
   }
@@ -97,7 +97,7 @@ export function clackety(options: Options = {}): Keyboard {
   }
 
   function press(code: string) {
-    if (pack && play?.(pack, code, 'down', stereo)) pressed.set(code, pack)
+    if (pack && player?.play(pack, code, 'down')) pressed.set(code, pack)
   }
 
   function onKey(event: Event) {
@@ -121,7 +121,7 @@ export function clackety(options: Options = {}): Keyboard {
       resuming.delete(code)
       const original = pressed.get(code)
       pressed.delete(code)
-      if (original && !isComposing && context?.state === 'running') play?.(original, code, 'up', stereo)
+      if (original && !isComposing && context?.state === 'running') player?.play(original, code, 'up')
       // macOS can omit keyup events for shortcuts held with Command.
       if (code === 'MetaLeft' || code === 'MetaRight') clear()
     }
@@ -170,6 +170,7 @@ export function clackety(options: Options = {}): Keyboard {
     },
     setStereo(width) {
       stereo = level('stereo', width)
+      player?.setStereo(stereo)
     },
     setVolume(value) {
       volume = level('volume', value)
@@ -178,13 +179,13 @@ export function clackety(options: Options = {}): Keyboard {
     async play(code = 'Space', phase = 'down') {
       const ctx = audio()
       if (pack && pending && ctx.state === 'running' && active === pending) {
-        play?.(pack, code, phase, stereo)
+        player?.play(pack, code, phase)
         return
       }
       const ready = preload()
       const request = pending
       await Promise.all([ready, ctx.state === 'suspended' && ctx.resume()])
-      if (request === pending && pack && ctx.state === 'running') play?.(pack, code, phase, stereo)
+      if (request === pending && pack && ctx.state === 'running') player?.play(pack, code, phase)
     },
     async destroy() {
       if (destroyed) return
@@ -193,7 +194,7 @@ export function clackety(options: Options = {}): Keyboard {
       pending = undefined
       active = undefined
       pack = undefined
-      play = undefined
+      player = undefined
       output?.disconnect()
       await context?.close()
       context = undefined

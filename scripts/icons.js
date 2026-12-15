@@ -1,6 +1,8 @@
-import { Check, ChevronLeft, ChevronRight, Copy, Moon, Plus, Sun, Trash2 } from 'lucide'
+import { Check, ChevronLeft, ChevronRight, Copy, Moon, Plus, Sun, Trash2, Volume2, VolumeX } from 'lucide'
 
 const icons = {
+  speaker: Volume2,
+  muted: VolumeX,
   moon: Moon,
   sun: Sun,
   left: ChevronLeft,

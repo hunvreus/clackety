@@ -4,6 +4,7 @@
 
 ### Added
 
+- The web demo has an orange Play button, a speaker button with the same volume slider and Stereo checkbox as the extension. Both audio settings persist locally.
 - The library now supports `keyboard.setStereo(width)` without reloading samples.
 - Chrome extension 0.1.0 with 23 local sound packs, per-site permissions, a pause shortcut and an active-site toolbar indicator.
 - Public privacy policy, extension installation guide and automatic installation detection for configured Chrome Web Store listings.
@@ -22,6 +23,13 @@
 
 - The demo requests audio resume on tab return.
 - The extension saves a site even when Chrome's permission prompt closes the popup.
+
+## [Chrome extension 0.2.1](https://github.com/hunvreus/clackety/releases/tag/extension-v0.2.1) - 2026-12-15
+
+### Fixed
+
+- Turning off stereo centers notes that are already playing. Outdated listeners stop playing when Chrome invalidates the extension.
+- All sites now requests new access from an explicit button and preserves the selected sites on cancellation.
 
 ## [Chrome extension 0.2.0](https://github.com/hunvreus/clackety/releases/tag/extension-v0.2.0) - 2026-12-15
 
