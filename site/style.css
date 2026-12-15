@@ -246,12 +246,27 @@ header p {
   user-select: none;
   -webkit-user-select: none;
 }
+.board::before,
 .board::after {
   content: '';
   position: absolute;
+  pointer-events: none;
   left: 50%;
-  bottom: 1.1%;
-  transform: translateX(-50%);
+  transform: translate(-50%, -50%);
+}
+.board::before {
+  top: calc(100% + 2.65cqw);
+  width: 7cqw;
+  height: 1.3cqw;
+  background: radial-gradient(ellipse, #ff9b3970, transparent 70%);
+  opacity: 0.45;
+}
+.board:has(.key.pressed)::before {
+  opacity: 1;
+}
+.board::after {
+  /* Center the lens between the seam and the bottom of the front wall. */
+  top: calc(100% + 1cqw);
   width: max(4px, 1cqw);
   height: max(3px, 0.85cqw);
   border-radius: 50%;
