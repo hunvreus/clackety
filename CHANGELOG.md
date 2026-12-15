@@ -21,6 +21,8 @@
 
 ### Fixed
 
+- Cherry MX, Everglide and Topre Purple Hybrid PBT now play the return sound on keyup, including when holding Shift. Removed extra strikes from Cherry MX Red PBT F6.
+
 - The demo requests audio resume on tab return.
 - The extension saves a site even when Chrome's permission prompt closes the popup.
 

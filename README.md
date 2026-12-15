@@ -101,7 +101,7 @@ Clackety includes 23 sound packs.
 - `topre`
 - `type-joy`
 
-The Cherry MX, Everglide and Topre Purple Hybrid PBT packs have individual key recordings and play on press only. The other packs include releases. Quirky Quack layers a duck call over mechanical keystrokes.
+All 23 built-in packs play separate press and release sounds. The build splits the combined recordings for Cherry MX, Everglide and Topre Purple Hybrid PBT before MP3 encoding. Quirky Quack layers a duck call over mechanical keystrokes.
 
 Each built-in switch loads as one dynamic import containing a mono 96 kbps MP3. Use an ESM
 bundler with code splitting to load only the selected pack. All packs are

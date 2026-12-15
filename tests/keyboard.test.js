@@ -45,20 +45,32 @@ const custom = {
   Space: { down: ['data:,tick'] },
 }
 
-test('all bundled switches decode once each and respect recorded release support', async () => {
+test('all bundled switches decode once each and play separate releases', async () => {
   const keyboard = clackety()
   for (const name of switches) {
     await keyboard.setSwitch(name)
     await keyboard.play('KeyA')
     const before = played.length
     await keyboard.play('Space', 'up')
-    const downOnly = /^(cherry-mx-|everglide-|topre-purple)/.test(name)
-    assert.equal(played.length - before, downOnly ? 0 : 1, name)
+    assert.equal(played.length - before, 1, name)
   }
   assert.equal(decodes, 23)
   assert.equal(switches.length, 23)
-  assert.deepEqual(played, Array(35).fill('MP3'))
+  assert.deepEqual(played, Array(46).fill('MP3'))
   assert.equal(keyboard.enabled, false)
+  await keyboard.destroy()
+})
+
+test('holding Shift through another keystroke plays its release only on keyup', async () => {
+  const keyboard = clackety({ target, switch: 'cherry-mx-black-abs' })
+  await keyboard.enable()
+  key('ShiftLeft')
+  key('ShiftLeft', 'keydown', { repeat: true })
+  key('KeyC')
+  key('KeyC', 'keyup')
+  assert.equal(played.length, 3)
+  key('ShiftLeft', 'keyup')
+  assert.equal(played.length, 4)
   await keyboard.destroy()
 })
 

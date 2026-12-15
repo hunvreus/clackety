@@ -25,6 +25,15 @@ test('every bundled clip has a prompt attack and ends before its neighbor', asyn
     let end = 0
     for (const [code, { down, up }] of pack) {
       assert.ok(down.length)
+      assert.ok(up?.length, name + ' ' + code)
+      if (name === 'cherry-mx-red-pbt' && code === 'F6') {
+        assert.ok(down[0].duration + up[0].duration < 0.3)
+      }
+      if (name === 'cherry-mx-black-abs' && code === 'ShiftLeft') {
+        // The original recording contains a second impact at 140 ms.
+        assert.ok(down[0].duration < 0.14)
+        assert.ok(up[0].duration > 0.04)
+      }
       for (const { buffer, offset, duration } of [...down, ...(up ?? [])]) {
         const start = Math.round(offset * 44100)
         if (ordered.has(start)) {

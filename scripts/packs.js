@@ -65,6 +65,43 @@ function mono(wav, sampleRate) {
   return left
 }
 
+// Mechvibes files contain both impacts. Locate the return strike after
+// the initial click, then cut in the quietest 8 ms preceding it.
+function splitStroke(samples, sampleRate) {
+  const ms = sampleRate / 1000
+  const peak = samples.reduce((max, x) => Math.max(max, Math.abs(x)), 0)
+  const onset = samples.findIndex(x => Math.abs(x) >= peak * 0.08)
+  let strike = onset + Math.round(55 * ms)
+  for (let i = strike; i < samples.length; i++) {
+    if (Math.abs(samples[i]) > Math.abs(samples[strike])) strike = i
+  }
+
+  const width = Math.round(8 * ms)
+  let energy = 0
+  let minimum = Infinity
+  let cut = 0
+  const start = onset + Math.round(36 * ms)
+  for (let i = start; i < strike; i++) {
+    energy += samples[i] ** 2
+    if (i >= start + width) energy -= samples[i - width] ** 2
+    if (i >= start + width - 1 && energy <= minimum) {
+      minimum = energy
+      cut = i - Math.floor(width / 2)
+    }
+  }
+  if (!cut || strike >= samples.length) throw new Error('Missing return strike')
+  const down = samples.subarray(0, cut)
+  // Keep the lead-in to the return short, even on noisy recordings.
+  const up = samples.subarray(Math.max(cut, strike - Math.round(10 * ms)))
+  // Taper the room tone at the cut before trimming each attack.
+  const fade = Math.round(4 * ms)
+  for (let i = 0; i < fade; i++) {
+    down[down.length - 1 - i] *= i / fade
+    up[i] *= i / fade
+  }
+  return { down, up }
+}
+
 function trim(samples) {
   const peak = samples.reduce((max, value) => Math.max(max, Math.abs(value)), 0)
   if (!peak) throw new Error('Silent sample')
@@ -102,22 +139,40 @@ for (const file of readdirSync('packs')
   const position = () => Math.round((frames * rate) / sampleRate)
   // Fallback keys frequently reference recordings already assigned to a letter.
   const ranges = new Map()
-  function append(path) {
-    if (ranges.has(path)) return ranges.get(path)
-    const clip = trim(mono(Buffer.from(files[path]), sampleRate))
+  function append(samples) {
+    if (ranges.has(samples)) return ranges.get(samples)
+    const clip = trim(samples)
     const start = position()
     frames += clip.length / 2
     const range = [start, position() - start]
     chunks.push(clip, guard)
     frames += guard.length / 2
-    ranges.set(path, range)
+    ranges.set(samples, range)
     return range
+  }
+
+  const combined = metadata.author === 'mechvibes' && metadata.supportsKeyUp === false
+  const recordings = new Map()
+  function recording(path) {
+    if (!recordings.has(path)) {
+      let samples = mono(Buffer.from(files[path]), sampleRate)
+      // Red PBT F6 has three strokes. The first ends before 300 ms.
+      if (id === 'cherry-mx-red-pbt' && path === '64.wav') {
+        samples = samples.subarray(0, Math.round(sampleRate * 0.3))
+      }
+      recordings.set(path, combined ? splitStroke(samples, sampleRate) : { down: samples, up: samples })
+    }
+    return recordings.get(path)
   }
 
   const keys = {}
   for (const [key, { down, up }] of Object.entries(sounds)) {
-    if (!down.length) throw new Error('Missing samples in ' + id)
-    keys[keyCode(key)] = { down: down.map(append), up: up.length ? up.map(append) : undefined }
+    const releases = combined ? down : up
+    if (!down.length || !releases.length) throw new Error('Missing samples in ' + id)
+    keys[keyCode(key)] = {
+      down: down.map(path => append(recording(path).down)),
+      up: releases.map(path => append(recording(path).up)),
+    }
   }
 
   const bytes = execFileSync(
