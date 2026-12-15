@@ -1,4 +1,5 @@
 import { label } from '../scripts/switch-label.js'
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { switches } from '../dist/index.js'
 
@@ -8,7 +9,8 @@ const repo = 'https://github.com/hunvreus/clackety'
 const npm = 'https://www.npmjs.com/package/clackety'
 const title = 'Clackety | Mechanical keyboard sounds for Chrome and the web'
 const description = `Try ${switches.length} mechanical keyboard sounds. Pick sites in Chrome or add typing sounds to your app with the Clackety JavaScript library.`
-const image = site + 'social-card.jpg'
+const card = readFileSync(new URL('./public/social-card.jpg', import.meta.url))
+const image = site + 'social-card.jpg?v=' + createHash('sha256').update(card).digest('hex').slice(0, 12)
 const alt = 'Clackety above eight cream keys spelling CLACKETY and an orange speaker key.'
 const meta = {
   description,

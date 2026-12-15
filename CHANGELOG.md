@@ -11,6 +11,7 @@
 
 ### Changed
 
+- Updated the README banner, social card and Chrome Web Store artwork to match the live keyboard.
 - Clackety now lives at https://clackety.dev. Extension 0.1.1 allows the new site to check installation status.
 - The redesigned website and extension share a sound preview, light and dark themes, and beveled controls. The demo starts with Cherry MX Black ABS.
 - The interactive keyboard has deeper keycaps, softer highlights and a front-mounted amber light that brightens with each press and casts a faint reflection.

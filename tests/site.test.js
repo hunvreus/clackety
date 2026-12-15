@@ -24,7 +24,7 @@ test('static page exposes each switch, consistent metadata and Markdown', () => 
     String(meta.description.length),
   )
   assert.equal(meta['og:url'], 'https://clackety.dev/')
-  assert.equal(meta['og:image'], 'https://clackety.dev/social-card.jpg')
+  assert.match(meta['og:image'], /^https:\/\/clackety\.dev\/social-card\.jpg\?v=[a-f0-9]{12}$/)
   assert.equal(meta['og:image'], meta['twitter:image'])
   assert.equal(meta['og:description'], meta.description)
   const data = JSON.parse(tags.find((t) => t.attrs.type === 'application/ld+json').children)

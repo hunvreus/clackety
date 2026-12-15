@@ -1,4 +1,4 @@
-# ![Clackety](https://raw.githubusercontent.com/hunvreus/clackety/main/assets/clackety.jpg)
+# ![Clackety](https://raw.githubusercontent.com/hunvreus/clackety/main/assets/clackety.jpg?v=a2ca57585101)
 
 Mechanical keyboard sounds for the web. Add press and release sounds to an editor,
 a typing game, or a whole page. Works with JavaScript and TypeScript, with no runtime
