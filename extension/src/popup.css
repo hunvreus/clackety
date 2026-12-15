@@ -242,7 +242,7 @@ li button:is(:hover,:focus-visible) {
   margin-left: auto;
   margin-right: -7px;
 }
-#add, #allow-all {
+#add {
   width: 100%;
   justify-content: center;
   font-weight: 500;

@@ -11,7 +11,6 @@ const storedSettings = chrome.storage.local.get('settings')
 let site, settings, sample
 let previewId = 0
 let missing = []
-let requestingAll = false
 chrome.commands.getAll().then((commands) => {
   const shortcut = commands.find((c) => c.name === 'toggle')?.shortcut
   if (!shortcut) return
@@ -34,9 +33,8 @@ function render() {
   $('stereo').checked = settings.stereo
   $('volume').value = Math.round(settings.volume * 100)
   updateAudio()
-  $('mode').value = settings.everywhere || requestingAll ? 'all' : 'some'
-  $('allow-all').hidden = !requestingAll
-  $('sites').hidden = settings.everywhere || requestingAll
+  $('mode').value = settings.everywhere ? 'all' : 'some'
+  $('sites').hidden = settings.everywhere
   $('add').hidden = settings.sites.includes(site)
   $('add').disabled = !site
   $('add').title = site ? '' : 'Clackety can only be added to regular websites.'
@@ -44,7 +42,7 @@ function render() {
   $('restore').hidden = true
   missing = []
   $('saved').replaceChildren()
-  if (settings.everywhere || requestingAll) return
+  if (settings.everywhere) return
 
   for (const origin of settings.sites) {
     const row = document.createElement('li')
@@ -98,7 +96,6 @@ function action(fn) {
 async function grantAccess(site) {
   const result = await chrome.runtime.sendMessage({ type: 'grant-access', site })
   if (result.error) throw new Error(result.error)
-  if (site === null) requestingAll = false
   settings = result.settings
   render()
 }
@@ -161,32 +158,20 @@ $('add').onclick = action(async () => {
   if (!site || settings.sites.includes(site)) return
   await grantAccess(site)
 })
-// A native select can lose user activation before Chrome receives the request.
-// Use a direct click for new grants and keep the saved site list until approval.
-$('allow-all').onclick = action(async () => {
-  $('allow-all').disabled = $('mode').disabled = true
-  try {
-    await grantAccess(null)
-  } finally {
-    $('allow-all').disabled = $('mode').disabled = false
-  }
-})
 $('mode').onchange = action(async () => {
-  $('mode').disabled = true
+  const mode = $('mode')
+  mode.disabled = true
   try {
-    if ($('mode').value === 'all') {
-      requestingAll = !(await chrome.permissions.contains({ origins: all }))
-      if (requestingAll) return render()
-      settings.everywhere = true
-    } else {
-      requestingAll = false
-      if (!settings.everywhere) return render()
-      await chrome.permissions.remove({ origins: all })
-      settings.everywhere = false
+    if (mode.value === 'all') {
+      // Forward the gesture immediately. The worker saves approval even if Chrome closes the popup.
+      await grantAccess(null)
+      return
     }
+    await chrome.permissions.remove({ origins: all })
+    settings.everywhere = false
     await save()
   } finally {
-    $('mode').disabled = false
+    mode.disabled = false
   }
 })
 

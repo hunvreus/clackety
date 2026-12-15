@@ -138,7 +138,7 @@ For development, run `pnpm build:extension` after setup and load `extension/dist
 
 Choose **Some sites** and click **Add this site** on each site you want to hear.
 Choose **Allow** in Chrome’s permission prompt. The site is saved even if the popup closes.
-Use the trash button to remove a site. Choose **All sites** to play everywhere Chrome allows. If prompted, click **Allow access to all sites** and approve Chrome’s request. Your saved sites remain available when you switch back.
+Use the trash button to remove a site. Choose **All sites** to play everywhere Chrome allows. Approve Chrome’s permission prompt if it appears. Your saved sites remain available when you switch back.
 When switching back, click **Restore site access** if Chrome needs access again.
 The toolbar key is orange when sounds are enabled on the current site and gray when paused or inactive.
 Use the on/off switch or **Alt+Shift+K** (**Option+Shift+K** on Mac) to pause or resume typing sounds. The switch updates even when the popup is open. Check `chrome://extensions/shortcuts` to change the shortcut or assign it if Chrome left it blank.

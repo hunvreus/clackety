@@ -7,7 +7,7 @@ async function grantAccess(site) {
   if (site !== null && (typeof site !== 'string' || !site || siteFor(site) !== site))
     throw new Error('Invalid site.')
   const origins = site === null ? all : [site + '/*']
-  // Request synchronously while the click's user activation is still available.
+  // Request synchronously while the popup's user activation is still available.
   if (!(await chrome.permissions.request({ origins }))) throw new Error('Site access was declined.')
 
   const settings = preferences((await chrome.storage.local.get('settings')).settings)

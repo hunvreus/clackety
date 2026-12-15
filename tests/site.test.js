@@ -61,7 +61,7 @@ test('website serves the packaged extension and uses icons for theme, cycling an
   assert.equal(html.match(/<svg /g).length, 10)
   assert.match(html, /id="speaker"[^>]*aria-controls="volume-panel"/)
   assert.match(html, /type="range" id="volume"[^>]*value="55"/)
-  const panel = html.match(/<div class="mix" id="volume-panel"[^>]*hidden>([\s\S]*?)<\/div>/)[1]
+  const panel = html.match(/<div class="mix" id="volume-panel"[^>]*inert>([\s\S]*?)<\/div>/)[1]
   assert.match(panel, /for="volume">Volume/)
   assert.match(panel, /for="stereo">Stereo <input type="checkbox" id="stereo" checked/)
   assert.ok(html.indexOf('id="speaker"') < html.indexOf('id="preview"'))

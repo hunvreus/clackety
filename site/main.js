@@ -41,17 +41,17 @@ const panel = $('#volume-panel')
 const volumeControl = $('.volume-control')
 
 function showVolume(open) {
-  panel.hidden = !open
   speaker.setAttribute('aria-expanded', String(open))
   if (open) {
     const room = window.innerHeight - speaker.getBoundingClientRect().bottom
     panel.classList.toggle('above', room < panel.offsetHeight + 16)
-    volume.focus({ preventScroll: true })
   }
+  panel.inert = !open
+  if (open) volume.focus({ preventScroll: true })
 }
-speaker.onclick = () => showVolume(panel.hidden)
+speaker.onclick = () => showVolume(panel.inert)
 function dismissVolume(event) {
-  if (!panel.hidden && !volumeControl.contains(event.target)) showVolume(false)
+  if (!panel.inert && !volumeControl.contains(event.target)) showVolume(false)
 }
 document.addEventListener('pointerdown', dismissVolume)
 document.addEventListener('focusin', dismissVolume)
@@ -228,7 +228,7 @@ for (const row of rows) {
 
 document.addEventListener('keydown', (event) => {
   if (event.isComposing) return
-  if (!panel.hidden && event.key === 'Escape') {
+  if (!panel.inert && event.key === 'Escape') {
     showVolume(false)
     speaker.focus()
     return

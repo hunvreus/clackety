@@ -41,7 +41,7 @@ No account or login required.
 1. Open https://www.wikipedia.org/ and open Clackety from the extensions menu. Choose a keyboard and press Play. Change Volume, uncheck Stereo and press Play again to hear the centered sound.
 2. Select Some sites, click Add this site and allow Chrome's site permission. Type in the search box. The toolbar key should be orange when enabled.
 3. Toggle the switch off and type again. Resume with the switch or Alt+Shift+K (Option+Shift+K on Mac) if assigned. With the popup open, check that the switch follows the shortcut. Reopen the popup to verify that Volume and Stereo were saved.
-4. To test All sites, choose it with a site still saved, click Allow access to all sites if shown and approve the optional wider access. Switch back to Some sites to verify the saved list. Use regular top-level web pages for testing.
+4. To test All sites, choose it with a site still saved, then approve Chrome’s permission prompt if shown. Switch back to Some sites to verify the saved list. Use regular top-level web pages for testing.
 
 ## Submission checklist
 

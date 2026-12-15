@@ -126,6 +126,7 @@ test('Chrome ZIP contains the same unpacked extension and only the library JS it
   assert.match(popup, /for="mode">Play on/)
   assert.match(popup, /role="switch" aria-label="Typing sounds"/)
   assert.ok(popup.includes('No sites (yet)'))
+  assert.doesNotMatch(popup, /allow-all|Allow access to all sites/)
   assert.doesNotMatch(popup, /Open a website to add it/)
   assert.match(popup, /<kbd id="shortcut">/)
   assert.match(popup, /Some sites/)
@@ -242,7 +243,7 @@ test('store artwork has the expected dimensions and opaque RGB format', () => {
 })
 
 test('the popup preserves pause and saved sites across audio and access changes', async (t) => {
-  let allowed = false, approved = false
+  let requests = 0, approved = false
   let changed, saved
   const controls = {}
   globalThis.document = {
@@ -256,14 +257,13 @@ test('the popup preserves pause and saved sites across audio and access changes'
     tabs: { query: async () => [{ url: site }] },
     commands: { getAll: async () => [] },
     permissions: {
-      contains: async () => allowed,
-      remove: async () => { allowed = false },
+      remove: async ({ origins }) => assert.deepEqual(origins, all),
     },
     runtime: {
       sendMessage: async (request) => {
         assert.deepEqual(request, { type: 'grant-access', site: null })
+        requests++
         if (!approved) return { error: 'Site access was declined.' }
-        allowed = true
         saved.everywhere = true
         return { settings: structuredClone(saved) }
       },
@@ -291,29 +291,24 @@ test('the popup preserves pause and saved sites across audio and access changes'
   changed({ settings: { newValue: { ...saved, paused: false } } })
   assert.equal(controls.power.checked, true)
   controls.mode.value = 'all'
-  await controls.mode.onchange()
-  assert.equal(controls['allow-all'].hidden, false)
-  assert.equal(controls.sites.hidden, true)
+  const denied = controls.mode.onchange()
+  assert.equal(requests, 1, 'request starts synchronously on selection')
+  await denied
   assert.equal(saved.everywhere, false)
-  controls.mode.value = 'some'
-  await controls.mode.onchange()
+  assert.equal(controls.mode.value, 'some')
+  assert.equal(controls.mode.disabled, false)
   assert.equal(controls.sites.hidden, false)
-  controls.mode.value = 'all'
-  await controls.mode.onchange()
-  await controls['allow-all'].onclick()
-  assert.equal(saved.everywhere, false)
-  assert.equal(controls['allow-all'].disabled, false)
   assert.match(controls.status.textContent, /declined/)
   approved = true
-  await controls['allow-all'].onclick()
-  assert.equal(saved.everywhere, true)
-  assert.equal(controls['allow-all'].hidden, true)
-  controls.mode.value = 'some'
-  await controls.mode.onchange()
-  assert.equal(saved.everywhere, false)
-  allowed = true
-  controls.mode.value = 'all'
-  await controls.mode.onchange()
-  assert.equal(saved.everywhere, true)
-  assert.equal(controls['allow-all'].hidden, true)
+  for (let i = 0; i < 2; i++) {
+    controls.mode.value = 'all'
+    await controls.mode.onchange()
+    assert.equal(saved.everywhere, true)
+    assert.equal(controls.sites.hidden, true)
+    controls.mode.value = 'some'
+    await controls.mode.onchange()
+    assert.equal(saved.everywhere, false)
+    assert.equal(controls.sites.hidden, false)
+  }
+  assert.equal(requests, 3)
 })
