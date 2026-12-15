@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f7f2e8" />
+    <script>
+      // Resolve the palette before the first paint, even on a cold visit.
+      {
+        let saved
+        try { saved = localStorage.getItem('clackety-theme') } catch {}
+        const root = document.documentElement
+        const manual = saved === 'dark' || saved === 'light'
+        const dark = manual ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches
+        root.dataset.theme = dark ? 'dark' : 'light'
+        root.toggleAttribute('data-auto-theme', !manual)
+        document.querySelector('meta[name="theme-color"]').content = dark ? '#1c1b19' : '#f7f2e8'
+      }
+    </script>
+    <title><!-- title --></title>
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="icon" href="/mark.svg" />
+    <link rel="preload" href="/fonts/plex-mono.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header>
+      <div class="mast">
+        <span class="brand">Clackety</span>
+        <a href="#chrome">Chrome extension</a>
+        <a href="#install">JavaScript</a>
+        <button id="theme" type="button" aria-label="Dark mode" role="switch">
+          <!-- icon:moon -->
+          <!-- icon:sun -->
+        </button>
+      </div>
+      <div class="pitch">
+        <h1>Give your keyboard<br /><i>a little character.</i></h1>
+        <p>
+          Try
+          <!-- count -->
+          mechanical keyboard sounds for Chrome and the web.
+        </p>
+        <a class="seal" href="#chrome" aria-label="New! Get the free Chrome extension">
+          <span>New!</span>For Chrome<strong>Free</strong>
+        </a>
+      </div>
+    </header>
+    <main>
+      <section class="tester" aria-label="Keyboard demo">
+        <div class="board" role="group" aria-label="Interactive keyboard">
+          <div id="keys"></div>
+        </div>
+        <p class="hint">Type anywhere or tap a key to try it.</p>
+        <div class="controls">
+          <div class="button-group">
+            <button class="btn" data-variant="outline" id="prev" aria-label="Previous switch">
+              <!-- icon:left -->
+            </button>
+            <button class="btn" data-variant="outline" id="next" aria-label="Next switch">
+              <!-- icon:right -->
+            </button>
+          </div>
+          <select class="select" id="switch" aria-label="Keyboard switch">
+            <!-- switches -->
+          </select>
+          <button class="btn" id="preview" aria-label="Play sample"></button>
+          <output role="status"></output>
+        </div>
+      </section>
+      <section class="feature" id="chrome">
+        <div class="offer">
+          <h2>Now playing<br /><i>in Chrome.</i></h2>
+          <p>
+            Hear every keystroke in your notes and email. Leave the rest of the web quiet.
+          </p>
+          <a class="btn download" id="get-extension" href="/clackety-chrome.zip" download>
+            Get the preview (.zip)
+          </a>
+          <span id="installed" hidden
+            >Installed in Chrome</span
+          >
+        </div>
+        <div class="manual">
+          <div id="preview-help">
+            <h3>Install the preview</h3>
+            <ol>
+              <li>Unzip the file and keep the folder somewhere permanent.</li>
+              <li>Open <code>chrome://extensions</code> and turn on <b>Developer mode</b>.</li>
+              <li>
+                Click <b>Load unpacked</b> and choose the folder containing
+                <code>manifest.json</code>.
+              </li>
+              <li>Open Clackety on a site and choose where to play.</li>
+            </ol>
+          </div>
+          <div id="extension-help" hidden>
+            <h3>Choose where to play</h3>
+            <ol>
+              <li>Open a website and select <b>Clackety</b> in Chrome’s Extensions menu.</li>
+              <li>Choose a keyboard. Press Play to hear it.</li>
+              <li>
+                Choose <b>All sites</b>, or choose <b>Some sites</b> and click <b>Add this site</b>.
+              </li>
+            </ol>
+          </div>
+          <p>Sound plays locally. Clackety skips password inputs and never saves what you type.</p>
+        </div>
+      </section>
+      <section class="feature" id="install">
+        <div class="offer">
+          <h2>Make your<br /><i>app click.</i></h2>
+          <p>
+            Add the same
+            <!-- count -->
+            sounds to your own editor, game or website. Clackety works with JavaScript and
+            TypeScript, with no runtime dependencies.
+          </p>
+          <a class="btn" data-variant="outline" href="https://github.com/hunvreus/clackety#options">
+            Read the docs
+          </a>
+        </div>
+        <div class="manual">
+          <h3>JavaScript quick start</h3>
+          <div class="snippet">
+            <pre><code>npm install clackety</code></pre>
+            <button class="copy" aria-label="Copy install command" title="Copy install command">
+              <!-- icon:copy -->
+              <!-- icon:check -->
+            </button>
+            <span role="status"></span>
+          </div>
+
+          <div class="snippet">
+            <pre><code><b>import</b> { clackety } <b>from</b> <em>'clackety'</em>
+
+<b>const</b> keyboard = clackety({
+  switch: <em>'<span id="chosen"><!-- default-switch --></span>'</em>
+})
+
+document.querySelector(<em>'button'</em>)
+  .addEventListener(<em>'click'</em>, () => {
+    keyboard.enable()
+  })</code></pre>
+            <button
+              class="copy"
+              aria-label="Copy JavaScript example"
+              title="Copy JavaScript example"
+            >
+              <!-- icon:copy -->
+              <!-- icon:check -->
+            </button>
+            <span role="status"></span>
+          </div>
+          <p>
+            Browsers need a click or tap to start audio. This example uses the first button on your
+            page.
+          </p>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <span>© 2026 <a href="https://github.com/hunvreus" rel="author">Ronan Berder</a></span>
+      <nav aria-label="Project links">
+        <a href="/privacy">Privacy</a>
+        <a href="https://github.com/hunvreus/clackety"> GitHub </a>
+        <a href="https://www.npmjs.com/package/clackety">npm</a>
+      </nav>
+    </footer>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

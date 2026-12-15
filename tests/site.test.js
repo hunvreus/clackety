@@ -2,12 +2,13 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
 import { switches } from 'clackety'
-import metadata from '../demo/metadata.js'
-import worker from '../demo/worker.js'
+import assets from '../site/assets.js'
+import metadata from '../site/metadata.js'
+import worker from '../site/worker.js'
 
 test('static page exposes each switch, consistent metadata and Markdown', () => {
   const plugin = metadata()
-  const { html, tags } = plugin.transformIndexHtml(readFileSync('demo/index.html', 'utf8'))
+  const { html, tags } = plugin.transformIndexHtml(readFileSync('site/index.html', 'utf8'))
   assert.equal(html.match(/<h1>/g).length, 1)
   assert.deepEqual(
     [...html.matchAll(/<option value="([^"]+)"/g)].map((m) => m[1]),
@@ -49,4 +50,34 @@ test('homepage serves Markdown only when explicitly preferred', async () => {
     assert.equal(await response.text(), path)
     assert.match(response.headers.get('vary'), /Accept/i)
   }
+})
+
+test('website serves the packaged extension and uses icons for theme, cycling and copying', () => {
+  const plugin = assets('')
+  const html = plugin.transformIndexHtml(readFileSync('site/index.html', 'utf8'))
+  assert.doesNotMatch(html, /<!-- icon:/)
+  assert.equal(html.match(/<svg /g).length, 8)
+  assert.match(html, /id="theme"[^>]*role="switch"/)
+  assert.match(html, /id="prev"[^>]*>\s*<svg/)
+  assert.match(html, /id="next"[^>]*>\s*<svg/)
+  assert.equal(html.match(/class="copy"[^>]*>\s*<svg/g).length, 2)
+  assert.doesNotMatch(html, /<a [^>]*>\s*<svg/)
+  const files = new Map()
+  plugin.generateBundle.call({ emitFile: ({ fileName, source }) => files.set(fileName, source) })
+  assert.ok(files.get('clackety-chrome.zip').equals(readFileSync('extension/store/upload/clackety.zip')))
+  assert.deepEqual(files.get('mark.svg'), readFileSync('assets/mark.svg'))
+  const touch = files.get('apple-touch-icon.png')
+  assert.equal(touch.readUInt32BE(16), 180)
+  assert.equal(touch.readUInt32BE(20), 180)
+})
+
+test('the install link changes only when a valid store listing is configured', () => {
+  const source = readFileSync('site/index.html', 'utf8')
+  const id = 'abcdefghijklmnop'.repeat(2)
+  assert.throws(() => assets('invalid'))
+  assert.match(assets('').transformIndexHtml(source), /Get the preview/)
+  const html = assets(id).transformIndexHtml(source)
+  assert.ok(html.includes('https://chromewebstore.google.com/detail/' + id))
+  assert.match(html, /Add to Chrome/)
+  assert.doesNotMatch(html, /href="\/clackety-chrome.zip"/)
 })

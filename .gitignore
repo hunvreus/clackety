@@ -1,9 +1,9 @@
-dist/
 node_modules/
+dist/
 src/catalog.ts
-*.tgz
-.DS_Store
 src/generated/
-
-site-dist/
+extension/clackety.zip
+*.tgz
 .wrangler/
+.DS_Store
+extension/store/upload/

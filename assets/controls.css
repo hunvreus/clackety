@@ -1,0 +1,68 @@
+:root {
+  --ivory-face: linear-gradient(#fffdf8, #f5f0e6);
+  --orange-face: linear-gradient(#f65915, #ff6d26 75%, #ff813e);
+  --charcoal-face: linear-gradient(#41403d, #343330);
+}
+/* The lip stays on the baseline as the face travels down. */
+.btn, .controls select, #play, #add {
+  --depth: 1px;
+  --lip: #d3cabb;
+  --hover-edge: #b6aa96;
+  --rim: #c4b9a7;
+  --glint: #fffc;
+  --shade: #48301012;
+  --face-paint: var(--ivory-face);
+  border: 1px solid var(--lip);
+  border-radius: 7px;
+  background-image: var(--face-paint);
+  box-shadow:
+    inset 0 1px var(--glint),
+    var(--inset, inset 0 -1px #00000004),
+    0 var(--depth) var(--lip),
+    0 calc(var(--depth) + 1px) var(--rim),
+    0 calc(var(--depth) + 2px) 3px var(--shade);
+}
+.btn:active, .controls select:active, #play:active, #add:enabled:active {
+  --depth: 0px;
+  translate: 0 1px;
+}
+.btn:focus-visible, .copy:focus-visible, .controls select:focus-visible {
+  outline: 2px solid #ea571b;
+  outline-offset: 3px;
+}
+.controls select {
+  --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 6L8 11L13 6' fill='none' stroke='%23766e62' stroke-width='1.6'/%3E%3C/svg%3E");
+  background-image: var(--arrow), var(--face-paint);
+  background-position: right 13px center, center;
+  background-size: 14px, 100% 100%;
+  background-repeat: no-repeat;
+}
+:where([data-theme='dark']) .controls select {
+  --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 6L8 11L13 6' fill='none' stroke='%23c9c3b9' stroke-width='1.6'/%3E%3C/svg%3E");
+}
+:where([data-theme='dark']) .btn:where(:not(.download, .playing)),
+:where([data-theme='dark']) .controls select,
+:where([data-theme='dark']) #play:where(:not(.playing)),
+:where([data-theme='dark']) #add {
+  --face-paint: var(--charcoal-face);
+  --hover-edge: #55534e;
+  --glint: #ffffff20;
+  --lip: #242320;
+  --rim: #100f0e;
+  --shade: #0007;
+  --inset: inset 0 -1px #0002;
+  border-color: #393834;
+}
+.btn:not(.download, .playing):hover,
+.controls select:hover,
+#play:not(.playing):hover,
+#add:enabled:hover {
+  border-color: var(--hover-edge);
+}
+.offer .download, #preview.playing, #play.playing {
+  --face-paint: var(--orange-face);
+  --lip: #d5551d;
+  --rim: #ac3908;
+  --glint: #fff5;
+  --inset: inset 0 2px 3px #37200912, inset 0 -1px #fff1;
+}

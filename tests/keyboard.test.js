@@ -216,3 +216,30 @@ test('warm manual plays schedule synchronously and reuse stereo routes', async (
   await Promise.all(calls)
   await keyboard.destroy()
 })
+
+test('resume wakes existing audio without loading, playing or attaching listeners', async () => {
+  let context
+  let resumes = 0
+  globalThis.AudioContext = class extends AudioContext {
+    constructor() { super(); context = this }
+    resume() { resumes++; return super.resume() }
+  }
+  const keyboard = clackety({ target })
+  keyboard.resume()
+  assert.equal(context, undefined)
+  await keyboard.play('KeyA')
+  context.state = 'suspended'
+  keyboard.resume()
+  keyboard.resume()
+  assert.equal(context.state, 'running')
+  assert.equal(resumes, 2)
+  assert.equal(keyboard.enabled, false)
+  assert.equal(played.length, 1)
+  const tap = keyboard.play('KeyB')
+  assert.equal(played.length, 2)
+  await tap
+  assert.equal(decodes, 1)
+  await keyboard.destroy()
+  keyboard.resume()
+  assert.equal(resumes, 2)
+})

@@ -26,10 +26,12 @@
   ],
   "scripts": {
     "build": "node scripts/packs.js && tsc",
-    "typecheck": "node scripts/packs.js && tsc --noEmit",
-    "test": "pnpm build && node --test tests/*.test.js",
-    "demo": "pnpm build && vite demo --open",
-    "build:demo": "pnpm build && vite build demo --outDir ../site-dist --emptyOutDir",
+    "build:extension": "pnpm build && node scripts/extension.js",
+    "build:store": "pnpm build:extension && node scripts/store.js",
+    "build:demo": "pnpm build:store && vite build site",
+    "demo": "pnpm build:extension && vite site --open",
+    "typecheck": "node scripts/packs.js --check && tsc --noEmit",
+    "test": "pnpm build:store && node --test tests/*.test.js",
     "prepack": "pnpm build",
     "prepublishOnly": "pnpm test"
   },
@@ -37,9 +39,12 @@
   "devDependencies": {
     "@fontsource-variable/source-sans-3": "^5.3.2",
     "@fontsource/eb-garamond": "^5.3.1",
+    "@fontsource/instrument-serif": "^5.3.1",
+    "@resvg/resvg-js": "^2.6.2",
     "@tailwindcss/vite": "^4.3.5",
     "basecoat-css": "1.4.5",
     "fflate": "^0.8.2",
+    "lucide": "^1.91.0",
     "tailwindcss": "^4.3.5",
     "typescript": "~5.9.3",
     "vite": "^7.3.0"

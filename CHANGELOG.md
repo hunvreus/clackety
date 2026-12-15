@@ -2,14 +2,23 @@
 
 ## Unreleased
 
+### Added
+
+- Chrome extension 0.1.0 with 23 local sound packs, per-site permissions, a pause shortcut and an active-site toolbar indicator.
+- Public privacy policy, extension installation guide and automatic installation detection for configured Chrome Web Store listings.
+- GitHub Actions builds the extension on each push and publishes a tested ZIP, icon and checksums for matching extension tags.
+- `keyboard.resume()` attempts to wake existing audio without playing samples or adding listeners.
+
 ### Changed
 
-- The demo starts with Cherry MX Black ABS, matching Classy.
-- Cloudflare now builds and deploys the demo on pushes to `main`.
+- The redesigned website and extension share a sound preview, light and dark themes, and beveled controls. The demo starts with Cherry MX Black ABS.
+- The interactive keyboard has deeper keycaps, softer highlights and an amber light that brightens with each press.
+- Cloudflare deploys the website from `site/dist/` on pushes to `main`. The unpacked extension lives in `extension/dist/`.
 
-- The demo holds Shift for the initial C and uses compact copy icons for both code snippets.
+### Fixed
 
-- Added a social preview card, static switch list, search metadata and a Markdown guide to the demo. Refined the keyboard lighting and case.
+- The demo requests audio resume on tab return.
+- The extension saves a site even when Chrome's permission prompt closes the popup.
 
 ## [0.2.0](https://github.com/hunvreus/clackety/releases/tag/v0.2.0) - 2026-12-14
 

@@ -6,6 +6,8 @@ dependencies.
 
 [Try the interactive keyboard](https://clackety.hunvreus.workers.dev/)
 
+The demo follows your system theme until you select light or dark in the header. Your browser remembers the choice.
+
 ## Quick start
 
 ```sh
@@ -128,6 +130,27 @@ Use KeyboardEvent.code names. A key override replaces the whole default entry.
 Omit up to silence releases. Samples are chosen randomly per press or release.
 Relative URLs resolve against the page. Remote files require CORS access.
 
+## Chrome extension
+
+Run `pnpm build:extension` after setup. In desktop Chrome, open
+`chrome://extensions`, enable Developer mode, click **Load unpacked** and
+choose `extension/dist/`. Local builds also create `extension/clackety.zip`. The published site serves the production build as `clackety-chrome.zip`.
+Unzip it before loading it. Reload the extension after rebuilding.
+
+Choose **Some sites** and click **Add this site** on each site you want to hear.
+Choose **Allow** in Chrome’s permission prompt. The site is saved even if the popup closes.
+Use the trash button to remove a site. Choose **All sites** to play everywhere Chrome allows.
+When switching back, click **Restore site access** if Chrome needs access again.
+The toolbar key is orange when sounds are enabled on the current site and gray when paused or inactive.
+The Sound switch and Alt+Shift+K (Option+Shift+K on Mac) pause playback.
+
+One keyboard applies across documents and sites. Sites match by protocol and
+hostname. Earlier field-only picks require adding the site explicitly.
+Browser pages, embedded frames and password inputs are excluded.
+
+Settings stay in Chrome local storage. Clackety plays bundled samples locally
+and never saves or sends typed text or keystrokes.
+
 ## Development
 
 Use Node 22.12+, pnpm 10 and FFmpeg with libmp3lame (`brew install ffmpeg`
@@ -139,11 +162,31 @@ and separates unique clips by 6 ms before encoding each switch. Tests decode all
 clips and check boundaries and attack timing. The compiler writes ESM and
 declarations to dist. Run `npm pack --dry-run` to review the release files.
 
-## Demo
+## Repository layout
 
-Run `pnpm build:demo` to generate the static site in `site-dist/`. Tailwind compiles the Basecoat controls at build time. The build generates the switch list, social metadata, sitemap, robots.txt, llms.txt and a Markdown guide from the catalog and README. Cloudflare serves static assets directly. The homepage Worker also serves the guide for requests that prefer `text/markdown`.
+- `src/` contains the library. Its compiled JavaScript and declarations go in `dist/`.
+- `packs/` holds original sound archives. The build regenerates `src/catalog.ts` and `src/generated/`.
+- `extension/src/` contains the Chrome source. Load `extension/dist/` in Chrome.
+- `site/` contains the website and Worker. Cloudflare serves `site/dist/`.
+- `assets/` holds artwork. Build scripts and tests live in `scripts/` and `tests/`.
 
-Cloudflare Workers Builds deploys the [demo](https://clackety.hunvreus.workers.dev/) on pushes to `main`. Preview builds are disabled. Publishing to npm and creating GitHub releases are separate manual steps.
+## Website
+
+Run `pnpm build:demo` to generate the static site in `site/dist/`. Tailwind compiles the Basecoat controls at build time. The build generates the switch list, social metadata, sitemap, robots.txt, llms.txt and a Markdown guide from the catalog and README. Cloudflare serves static assets directly. The homepage Worker also serves the guide for requests that prefer `text/markdown`.
+
+Cloudflare Workers Builds deploys the [demo](https://clackety.hunvreus.workers.dev/) on pushes to `main`. Preview builds are disabled. Publishing to npm remains manual.
+
+### Chrome Web Store
+
+The extension and npm package have separate versions. GitHub Actions builds and tests the extension on each push and pull request. For a release, update the version in `extension/src/manifest.json`, commit it and push an `extension-v<version>` tag on the tested commit. CI checks the tag against the manifest and attaches the production ZIP, icon and checksums to a [GitHub release](https://github.com/hunvreus/clackety/releases).
+
+Upload the release's `clackety.zip` to Google manually. For local verification, `pnpm build:store` writes `extension/store/upload/clackety.zip`.
+See the [store listing and submission checklist](extension/store/listing.md). Once the listing is public, set
+`CLACKETY_STORE_ID` to its 32-letter ID in Cloudflare Workers Builds and rebuild.
+Until then the site offers the unpacked preview. The site checks only this
+extension, on page load and when focus returns. The unpacked build can also be
+detected at `http://127.0.0.1:5199` with Vite preview. If the site moves domains,
+update the origin in the manifest and worker before publishing the extension.
 
 ## License
 

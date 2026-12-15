@@ -20,6 +20,8 @@ export interface Keyboard {
   enable(): Promise<void>
   disable(): void
   preload(): Promise<void>
+  /** Best-effort wake of an existing audio context. Does not play or attach listeners. */
+  resume(): void
   setSwitch(selection: Switch): Promise<void>
   setVolume(volume: number): void
   /** Play one sample without attaching listeners. Call from a user gesture. */
@@ -83,7 +85,9 @@ export function clackety(options: Options = {}): Keyboard {
   }
 
   function unlock() {
-    if (context?.state === 'suspended') void context.resume().catch(() => {})
+    if (context && context.state !== 'running' && context.state !== 'closed') {
+      void context.resume().catch(() => {})
+    }
   }
 
   function clear() {
@@ -131,6 +135,7 @@ export function clackety(options: Options = {}): Keyboard {
   return {
     get enabled() { return !!listeners },
     preload,
+    resume: unlock,
     async enable() {
       const ctx = audio()
       // Outside a gesture, resume() can stay pending until the first user input.

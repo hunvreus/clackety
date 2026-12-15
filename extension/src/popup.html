@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <title>Clackety</title>
+  <link rel="stylesheet" href="popup.css" />
+  <header>
+    <h1>Clackety</h1>
+    <label class="power">
+      <input id="power" disabled type="checkbox" role="switch" aria-label="Typing sounds" />
+      <span aria-hidden="true"></span>
+    </label>
+  </header>
+  <main>
+    <div class="controls">
+      <div>
+        <label for="voice">Keyboard</label>
+        <div class="keyboard">
+          <select id="voice" disabled>
+            <!-- switches -->
+          </select>
+          <button id="play" disabled aria-label="Play sample"><!-- icon:play --></button>
+        </div>
+      </div>
+      <div>
+        <label for="mode">Play on</label>
+        <select id="mode" disabled>
+          <option value="some">Some sites</option>
+          <option value="all">All sites</option>
+        </select>
+      </div>
+    </div>
+    <section id="sites" aria-label="Selected sites" hidden>
+      <div class="list">
+        <p id="empty">No sites (yet)</p>
+        <ul id="saved"></ul>
+      </div>
+      <button id="restore" hidden>Restore site access</button>
+      <button id="add"><!-- icon:add --> Add this site</button>
+    </section>
+    <template id="remove"><button class="remove"><!-- icon:remove --></button></template>
+    <output id="status" role="status"></output>
+  </main>
+  <footer hidden>Press <kbd id="shortcut"></kbd> to turn sounds on or off.</footer>
+  <script type="module" src="popup.js"></script>
+</html>

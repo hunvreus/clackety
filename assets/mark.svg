@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <defs>
+    <linearGradient id="shell" x2="0" y2="1">
+      <stop stop-color="#ff985c"/>
+      <stop offset=".23" stop-color="#fd6215"/>
+      <stop offset=".76" stop-color="#ef500b"/>
+      <stop offset="1" stop-color="#9a2900"/>
+    </linearGradient>
+    <linearGradient id="face" x2="0" y2="1">
+      <stop stop-color="#ea460b"/>
+      <stop offset=".63" stop-color="#ff5916"/>
+      <stop offset="1" stop-color="#ff7a36"/>
+    </linearGradient>
+    <linearGradient id="edge" x2="0" y2="1">
+      <stop stop-color="#fff3ce" stop-opacity=".8"/>
+      <stop offset=".65" stop-color="#ffab65" stop-opacity=".2"/>
+      <stop offset="1" stop-color="#ffbb80" stop-opacity=".6"/>
+    </linearGradient>
+  </defs>
+  <rect x="1" y="1" width="46" height="46" rx="9" fill="url(#shell)"/>
+  <rect x="4" y="3" width="40" height="36" rx="7" fill="url(#face)" stroke="url(#edge)"/>
+  <path d="M17 4v8H4.5M8 7l-5 5 5 5" transform="translate(8 4.5) scale(1.6)"
+        fill="none" stroke="#fff6e6" stroke-width="2.5" stroke-linecap="square"/>
+</svg>

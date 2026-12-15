@@ -1,6 +1,9 @@
+import { fileURLToPath } from 'node:url'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { rmSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { unzipSync } from 'fflate'
+
+process.chdir(fileURLToPath(new URL('../', import.meta.url)))
 
 const rate = 44100
 const loaders = []
@@ -76,6 +79,8 @@ function trim(samples) {
   return Buffer.from(clip.buffer, clip.byteOffset, clip.byteLength)
 }
 
+rmSync('src/generated', { recursive: true, force: true })
+if (!process.argv.includes('--check')) rmSync('dist', { recursive: true, force: true })
 mkdirSync('src/generated', { recursive: true })
 for (const file of readdirSync('packs')
   .filter((name) => name.endsWith('.zip'))

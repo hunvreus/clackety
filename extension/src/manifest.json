@@ -1,0 +1,54 @@
+{
+  "manifest_version": 3,
+  "name": "Clackety",
+  "version": "0.1.0",
+  "description": "Mechanical keyboard sounds for all sites or just the sites you choose. All 23 sound packs play locally.",
+  "minimum_chrome_version": "102",
+  "icons": {
+    "16": "icon-16.png",
+    "20": "icon-20.png",
+    "24": "icon-24.png",
+    "32": "icon-32.png",
+    "36": "icon-36.png",
+    "40": "icon-40.png",
+    "48": "icon-48.png",
+    "64": "icon-64.png",
+    "72": "icon-72.png",
+    "128": "icon-128.png"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Clackety",
+    "default_icon": {
+      "16": "inactive-16.png",
+      "20": "inactive-20.png",
+      "24": "inactive-24.png",
+      "32": "inactive-32.png",
+      "40": "inactive-40.png",
+      "48": "inactive-48.png"
+    }
+  },
+  "background": {
+    "service_worker": "worker.js",
+    "type": "module"
+  },
+  "permissions": ["activeTab", "storage", "scripting"],
+  "externally_connectable": {
+    "matches": ["https://clackety.hunvreus.workers.dev/*", "http://127.0.0.1/*"]
+  },
+  "optional_host_permissions": ["https://*/*", "http://*/*"],
+  "web_accessible_resources": [
+    {
+      "resources": ["engine/*.js", "engine/generated/*.js", "rules.js", "page.js"],
+      "matches": ["http://*/*", "https://*/*"]
+    }
+  ],
+  "commands": {
+    "toggle": {
+      "suggested_key": {
+        "default": "Alt+Shift+K"
+      },
+      "description": "Pause or resume Clackety"
+    }
+  }
+}

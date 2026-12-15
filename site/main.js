@@ -1,6 +1,34 @@
+import { playSequence } from '../assets/sample.js'
+import { detectInstallation } from './extension.js'
 import { clackety, switches } from '../dist/index.js'
 
 const $ = (selector) => document.querySelector(selector)
+const theme = $('#theme')
+const systemTheme = matchMedia('(prefers-color-scheme: dark)')
+const root = document.documentElement
+
+function applyTheme(darkMode) {
+  root.dataset.theme = darkMode ? 'dark' : 'light'
+  theme.setAttribute('aria-checked', String(darkMode))
+  theme.title = darkMode ? 'Switch to light mode' : 'Switch to dark mode'
+  $('meta[name="theme-color"]').content = darkMode ? '#1c1b19' : '#f7f2e8'
+}
+
+applyTheme(root.dataset.theme === 'dark')
+systemTheme.addEventListener('change', (event) => {
+  if (root.hasAttribute('data-auto-theme')) applyTheme(event.matches)
+})
+theme.onclick = () => {
+  const next = root.dataset.theme !== 'dark'
+  applyTheme(next)
+  root.removeAttribute('data-auto-theme')
+  try {
+    localStorage.setItem('clackety-theme', next ? 'dark' : 'light')
+  } catch {
+    // Storage can be disabled. Keep the selection for this page.
+  }
+}
+
 const select = $('select')
 const preview = $('#preview')
 const status = $('output')
@@ -11,7 +39,7 @@ const held = new Map()
 const started = new Map()
 const returning = new Map()
 const paths = {
-  Enter: 'M17 4v8H3m5-5-5 5 5 5',
+  Enter: 'M17 4v8H4.5M8 7l-5 5 5 5',
   Backspace: 'M7 4H18V16H7L1.5 10ZM10 8l4 4m0-4-4 4',
   ArrowLeft: 'M17 10H3m6-6-6 6 6 6',
   ArrowRight: 'M3 10h14m-6-6 6 6-6 6',
@@ -156,6 +184,16 @@ document.addEventListener('keydown', (event) => {
   press(event.code, event.code)
 })
 document.addEventListener('keyup', (event) => release(event.code))
+// Give the output device a head start after a tab switch. The first gesture
+// still unlocks audio if the browser blocks background resumes.
+function wakeAudio() {
+  if (!document.hidden && navigator.userActivation?.hasBeenActive !== false) sound.resume()
+}
+document.addEventListener('visibilitychange', wakeAudio)
+window.addEventListener('focus', wakeAudio)
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted) wakeAudio()
+})
 window.addEventListener('blur', () => {
   stopPreview()
   held.clear()
@@ -216,32 +254,17 @@ function stopPreview() {
   preview.setAttribute('aria-label', 'Play sample')
 }
 
-const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 async function playSample() {
   sampling = true
   const token = ++playback
   try {
-    // Start inside the gesture so browsers can unlock audio during a cold load.
-    await sound.play('ShiftRight')
-    if (playback !== token) return
     preview.classList.add('playing')
     preview.setAttribute('aria-label', 'Stop sample')
-    press('ShiftRight', 'preview-shift', false)
-    await wait(85)
-    if (playback !== token) return
-    for (const letter of 'Clackety') {
-      press('Key' + letter.toUpperCase(), 'preview')
-      await wait(75)
-      if (playback !== token) return
-      release('preview')
-      if (letter === 'C') {
-        await wait(35)
-        if (playback !== token) return
-        release('preview-shift')
-      }
-      await wait(55)
-      if (playback !== token) return
-    }
+    await playSequence(sound, () => playback === token, (code, phase) => {
+      const source = code === 'ShiftRight' ? 'preview-shift' : 'preview'
+      if (phase === 'down') press(code, source, false)
+      else release(source, false)
+    })
   } catch {
     if (playback === token) error()
   } finally {
@@ -275,3 +298,5 @@ for (const button of document.querySelectorAll('.snippet button')) {
   }
 }
 sound.preload().catch(error)
+
+detectInstallation()

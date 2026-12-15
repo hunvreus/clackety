@@ -1,0 +1,76 @@
+import { clackety } from './engine/index.js'
+import { editable, preferences, selected, siteFor } from './rules.js'
+
+export async function attach() {
+  const site = siteFor(location.href)
+  let settings = preferences((await chrome.storage.local.get('settings')).settings)
+  let sound
+  let voice
+  const held = new Set()
+  function prepare(next) {
+    if (next && next === voice) return
+    voice = next
+    if (!next) {
+      held.clear()
+      void sound?.destroy()
+      sound = undefined
+      return
+    }
+    sound ??= clackety({ switch: next, volume: 0.55, stereo: 0.6 })
+    sound.setSwitch(next).catch(() => {
+      if (voice === next) voice = undefined
+    })
+  }
+  function choose(el) {
+    if (editable(el) && !document.hidden) return selected(settings, site)
+  }
+  function reset() {
+    held.clear()
+    prepare(choose(document.activeElement))
+  }
+  chrome.storage.local.onChanged.addListener((changes) => {
+    if (!changes.settings) return
+    settings = preferences(changes.settings.newValue)
+    reset()
+  })
+  reset()
+  document.addEventListener('visibilitychange', reset)
+  window.addEventListener('blur', () => held.clear())
+  window.addEventListener(
+    'focusin',
+    (event) => {
+      held.clear()
+      prepare(choose(event.composedPath()[0]))
+    },
+    true,
+  )
+  window.addEventListener(
+    'keydown',
+    (event) => {
+      if (
+        !event.isTrusted ||
+        settings.paused ||
+        event.repeat ||
+        event.isComposing ||
+        !event.code
+      )
+        return
+      const el = event.composedPath()[0]
+      if (!el) return
+      const next = choose(el)
+      if (!next) return
+      prepare(next)
+      held.add(event.code)
+      void sound.play(event.code).catch(() => held.clear())
+    },
+    true,
+  )
+  window.addEventListener(
+    'keyup',
+    (event) => {
+      if (event.isTrusted && held.delete(event.code) && sound && choose(event.composedPath()[0]) === voice)
+        void sound.play(event.code, 'up').catch(() => {})
+    },
+    true,
+  )
+}

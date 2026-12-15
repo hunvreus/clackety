@@ -1,3 +1,4 @@
+import { label } from '../scripts/switch-label.js'
 import { readFileSync } from 'node:fs'
 import { switches } from '../dist/index.js'
 
@@ -5,12 +6,13 @@ const defaultSwitch = 'cherry-mx-black-abs'
 const site = 'https://clackety.hunvreus.workers.dev/'
 const repo = 'https://github.com/hunvreus/clackety'
 const npm = 'https://www.npmjs.com/package/clackety'
-const title = 'Mechanical keyboard sounds for the web | Clackety'
-const description = `Try ${switches.length} keyboard sound packs in your browser. Clackety adds mechanical keyboard sounds to JavaScript and TypeScript apps with no runtime dependencies.`
+const title = 'Clackety | Mechanical keyboard sounds for Chrome and the web'
+const description = `Try ${switches.length} mechanical keyboard sounds. Pick sites in Chrome or add typing sounds to your app with the Clackety JavaScript library.`
 const image = site + 'social-card.jpg'
 const alt = 'Clackety above eight cream keys spelling CLACKETY and an orange speaker key.'
 const meta = {
   description,
+  author: 'Ronan Berder',
   robots: 'index, follow, max-image-preview:large',
   'og:type': 'website',
   'og:site_name': 'Clackety',
@@ -36,33 +38,29 @@ const schema = {
   description,
   url: site,
   image,
+  author: { '@type': 'Person', name: 'Ronan Berder', url: 'https://github.com/hunvreus' },
   codeRepository: repo,
   sameAs: npm,
   programmingLanguage: ['JavaScript', 'TypeScript'],
   runtimePlatform: 'Web browser',
 }
 
-function label(id) {
-  return id
-    .replaceAll('-', ' ')
-    .replace(/\b\w/g, (c) => c.toUpperCase())
-    .replace(/\b(Ibm|Skcm|Mx|Abs|Pbt)\b/g, (word) => word.toUpperCase())
-    .replace('Novelkeys', 'NovelKeys')
-    .replace('Type Joy', 'Type Joy · WebDevCody')
-}
-
 export default function metadata() {
   return {
     name: 'clackety-metadata',
     transformIndexHtml(html) {
-      if (!switches.includes(defaultSwitch)) throw new Error('Missing demo switch: ' + defaultSwitch)
+      if (!switches.includes(defaultSwitch))
+        throw new Error('Missing demo switch: ' + defaultSwitch)
       const options = switches
-        .map((id) => `<option value="${id}"${id === defaultSwitch ? ' selected' : ''}>${label(id)}</option>`)
+        .map(
+          (id) =>
+            `<option value="${id}"${id === defaultSwitch ? ' selected' : ''}>${label(id)}</option>`,
+        )
         .join('')
       return {
         html: html
           .replace('<!-- title -->', title)
-          .replace('<!-- count -->', String(switches.length))
+          .replaceAll('<!-- count -->', String(switches.length))
           .replace('<!-- default-switch -->', defaultSwitch)
           .replace('<!-- switches -->', options),
         tags: [
@@ -97,10 +95,11 @@ export default function metadata() {
 
 > ${description}
 
-Use Clackety for keyboard sounds inside a web page. It requires Web Audio and a user gesture. It does not listen to typing in other apps.
+The Chrome extension plays sounds on all sites or selected sites. The library adds keyboard sounds inside a web page. It requires Web Audio and a user gesture. It does not listen to typing in other apps.
 
 ## Resources
 
+- [Chrome extension preview](${site}#chrome)
 - [Interactive demo](${site})
 - [Installation, API, switch names and custom samples](${site}clackety.md)
 - [npm package](${npm})
