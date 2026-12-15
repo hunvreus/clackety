@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Clackety",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Mechanical keyboard sounds for all sites or just the sites you choose. All 23 sound packs play locally.",
   "minimum_chrome_version": "102",
   "icons": {
@@ -34,7 +34,7 @@
   },
   "permissions": ["activeTab", "storage", "scripting"],
   "externally_connectable": {
-    "matches": ["https://clackety.hunvreus.workers.dev/*", "http://127.0.0.1/*"]
+    "matches": ["https://clackety.dev/*", "http://127.0.0.1/*"]
   },
   "optional_host_permissions": ["https://*/*", "http://*/*"],
   "web_accessible_resources": [

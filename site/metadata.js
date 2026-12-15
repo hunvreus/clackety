@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { switches } from '../dist/index.js'
 
 const defaultSwitch = 'cherry-mx-black-abs'
-const site = 'https://clackety.hunvreus.workers.dev/'
+const site = 'https://clackety.dev/'
 const repo = 'https://github.com/hunvreus/clackety'
 const npm = 'https://www.npmjs.com/package/clackety'
 const title = 'Clackety | Mechanical keyboard sounds for Chrome and the web'

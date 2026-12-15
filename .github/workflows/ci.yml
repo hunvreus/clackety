@@ -52,4 +52,4 @@ jobs:
           gh release create "$GITHUB_REF_NAME" clackety.zip icon-128.png SHA256SUMS \
             --repo "$GITHUB_REPOSITORY" --verify-tag --latest=false \
             --title "Clackety for Chrome ${GITHUB_REF_NAME#extension-v}" \
-            --notes "Download clackety.zip and unzip it. In chrome://extensions, enable Developer mode and select Load unpacked. [Setup and privacy](https://clackety.hunvreus.workers.dev/#chrome)"
+            --notes "Download clackety.zip and unzip it. In chrome://extensions, enable Developer mode and select Load unpacked. [Setup and privacy](https://clackety.dev/#chrome)"

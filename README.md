@@ -4,7 +4,7 @@ Mechanical keyboard sounds for the web. Add press and release sounds to an edito
 a typing game, or a whole page. Works with JavaScript and TypeScript, with no runtime
 dependencies.
 
-[Try the interactive keyboard](https://clackety.hunvreus.workers.dev/)
+[Try the interactive keyboard](https://clackety.dev/)
 
 The demo follows your system theme until you select light or dark in the header. Your browser remembers the choice.
 
@@ -172,9 +172,9 @@ declarations to dist. Run `npm pack --dry-run` to review the release files.
 
 ## Website
 
-Run `pnpm build:demo` to generate the static site in `site/dist/`. Tailwind compiles the Basecoat controls at build time. The build generates the switch list, social metadata, sitemap, robots.txt, llms.txt and a Markdown guide from the catalog and README. Cloudflare serves static assets directly. The homepage Worker also serves the guide for requests that prefer `text/markdown`.
+Run `pnpm build:demo` to generate the static site in `site/dist/`. Tailwind compiles the Basecoat controls at build time. The build generates the switch list, social metadata, sitemap, robots.txt, llms.txt and a Markdown guide from the catalog and README. Cloudflare serves static assets directly. Page visits on www and the original workers.dev host redirect to https://clackety.dev. The homepage Worker also serves the guide for requests that prefer `text/markdown`.
 
-Cloudflare Workers Builds deploys the [demo](https://clackety.hunvreus.workers.dev/) on pushes to `main`. Preview builds are disabled. Publishing to npm remains manual.
+Cloudflare Workers Builds deploys the [demo](https://clackety.dev/) on pushes to `main`. Preview builds are disabled. Publishing to npm remains manual.
 
 ### Chrome Web Store
 
@@ -186,7 +186,7 @@ See the [store listing and submission checklist](extension/store/listing.md). On
 Until then the site offers the unpacked preview. The site checks only this
 extension, on page load and when focus returns. The unpacked build can also be
 detected at `http://127.0.0.1:5199` with Vite preview. If the site moves domains,
-update the origin in the manifest and worker before publishing the extension.
+update the origin in the manifest, store build, metadata and Worker before publishing the extension.
 
 ## License
 

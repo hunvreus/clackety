@@ -3,7 +3,7 @@ import { unzipSync, zipSync } from 'fflate'
 
 const files = unzipSync(readFileSync('extension/clackety.zip'))
 const manifest = JSON.parse(new TextDecoder().decode(files['manifest.json']))
-manifest.externally_connectable.matches = ['https://clackety.hunvreus.workers.dev/*']
+manifest.externally_connectable.matches = ['https://clackety.dev/*']
 files['manifest.json'] = Buffer.from(JSON.stringify(manifest, null, 2) + '\n')
 
 const out = 'extension/store/upload'

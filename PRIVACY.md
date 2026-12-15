@@ -9,7 +9,7 @@ Clackety is a Chrome extension by Ronan Berder. It plays mechanical keyboard sou
 - **Keyboard activity.** On websites you enable, Clackety checks whether you are typing in an editable area. It uses physical key codes and press and release events to pick a sound. It briefly tracks keys held down in memory. It does not read the text in fields, build a typing history, or save or upload keystrokes. Standard password inputs are excluded from playback.
 - **Websites.** Clackety uses tab URLs available to it to identify the current site, apply your settings, and show toolbar status. It keeps the protocol and hostname of sites you add, such as `https://example.com`. It does not save document paths, query strings, page content, or a browsing history.
 - **Preferences.** The selected keyboard, sound switch, site mode, and chosen sites are stored in Chrome's local extension storage. The extension does not sync this information to a server.
-- **Installation check.** The Clackety demo at `https://clackety.hunvreus.workers.dev` can ask Chrome whether the extension is installed. The extension replies with an installed flag so the page can display setup instructions. This local reply contains no settings, site list, or typing activity.
+- **Installation check.** The Clackety demo at `https://clackety.dev` can ask Chrome whether the extension is installed. The extension replies with an installed flag so the page can display setup instructions. This local reply contains no settings, site list, or typing activity.
 
 ## Sharing and retention
 

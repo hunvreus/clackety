@@ -16,9 +16,9 @@ The toolbar key turns orange when Clackety is active on the current site. Pause 
 All sounds are included. No account, tracking, or streaming. Clackety uses key presses and releases to play sounds locally. It never saves or sends what you type. Standard password fields stay silent.
 ```
 
-- Homepage https://clackety.hunvreus.workers.dev/
+- Homepage https://clackety.dev/
 - Support https://github.com/hunvreus/clackety/issues
-- Privacy policy https://clackety.hunvreus.workers.dev/privacy
+- Privacy policy https://clackety.dev/privacy
 
 ## Privacy practices
 

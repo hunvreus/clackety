@@ -203,7 +203,7 @@ test('store build limits installation checks to production and preserves package
   const store = unzipSync(readFileSync('extension/store/upload/clackety.zip'))
   const decode = (files) => JSON.parse(new TextDecoder().decode(files['manifest.json']))
   const expected = decode(dev)
-  expected.externally_connectable.matches = ['https://clackety.hunvreus.workers.dev/*']
+  expected.externally_connectable.matches = ['https://clackety.dev/*']
   assert.deepEqual(decode(store), expected)
   assert.deepEqual(Object.keys(store), Object.keys(dev))
   for (const name of Object.keys(dev)) {

@@ -23,6 +23,8 @@ test('static page exposes each switch, consistent metadata and Markdown', () => 
     meta.description.length >= 120 && meta.description.length <= 160,
     String(meta.description.length),
   )
+  assert.equal(meta['og:url'], 'https://clackety.dev/')
+  assert.equal(meta['og:image'], 'https://clackety.dev/social-card.jpg')
   assert.equal(meta['og:image'], meta['twitter:image'])
   assert.equal(meta['og:description'], meta.description)
   const data = JSON.parse(tags.find((t) => t.attrs.type === 'application/ld+json').children)
@@ -80,4 +82,17 @@ test('the install link changes only when a valid store listing is configured', (
   assert.ok(html.includes('https://chromewebstore.google.com/detail/' + id))
   assert.match(html, /Add to Chrome/)
   assert.doesNotMatch(html, /href="\/clackety-chrome.zip"/)
+})
+
+test('old site and www redirect to the canonical HTTPS domain with path and query intact', async () => {
+  for (const host of ['www.clackety.dev', 'clackety.hunvreus.workers.dev']) {
+    for (const path of ['/', '/privacy?source=store']) {
+      const response = await worker.fetch(new Request('https://' + host + path), {})
+      assert.equal(response.status, 308)
+      assert.equal(response.headers.get('location'), 'https://clackety.dev' + path)
+    }
+  }
+  const request = new Request('https://clackety.dev/privacy')
+  const asset = new Response('Privacy')
+  assert.equal(await worker.fetch(request, { ASSETS: { fetch: () => asset } }), asset)
 })
