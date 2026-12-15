@@ -255,10 +255,15 @@ header p {
   transform: translate(-50%, -50%);
 }
 .board::before {
-  top: calc(100% + 2.65cqw);
-  width: 7cqw;
-  height: 1.3cqw;
-  background: radial-gradient(ellipse, #ff9b3970, transparent 70%);
+  /* Start the spill at the case's bottom edge and fade it onto the desk. */
+  top: calc(100% + 2.18cqw);
+  transform: translateX(-50%);
+  width: 4.2cqw;
+  height: 2.6cqw;
+  background:
+    radial-gradient(ellipse 27% 47% at 50% 0, #ffac5340, transparent),
+    radial-gradient(ellipse 50% 100% at 50% 0, #ff882e33, transparent);
+  filter: blur(0.19cqw);
   opacity: 0.45;
 }
 .board:has(.key.pressed)::before {
