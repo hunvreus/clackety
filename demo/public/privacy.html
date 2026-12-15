@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Privacy policy | Clackety Chrome extension</title>
+  <meta name="description" content="How Clackety uses keyboard events and site permissions, keeps your preferences on this device and lets you remove them.">
+  <link rel="icon" href="/mark.svg">
+  <style>
+    body {max-width:42rem;margin:auto;padding:2rem 6% 5rem;background:#f7f2e8;color:#24221d;font:1rem/1.6 system-ui,sans-serif;overflow-wrap:anywhere}
+    header {border-bottom:3px double; padding-bottom:1rem}
+    header a, h1, h2 {font:normal 2rem/1.08 Georgia,serif;letter-spacing:-.035em}
+    h1 {font-size:clamp(2.4rem,6vw,3.65rem);margin-bottom:1rem}
+    h2 {margin:2rem 0 .75rem}
+    a {color:inherit;text-underline-offset:3px}
+    header a {text-decoration:none}
+    a:hover {color:#b53b08}
+    li {margin:.85rem 0}
+    ul {padding-left:1.2rem}
+    @media(prefers-color-scheme:dark){body{background:#1c1b19;color:#f6efdf}a:hover{color:#ff9058}}
+  </style>
+</head>
+<body>
+<header><a href="/">Clackety</a></header>
+<main>
+<h1>Clackety Chrome extension privacy policy</h1>
+<p>Effective December 15, 2026</p>
+<p>Clackety is a Chrome extension by Ronan Berder. It plays mechanical keyboard sounds while you type. You can use it without an account.</p>
+<h2>What happens on your device</h2>
+<ul>
+  <li><strong>Keyboard activity.</strong> On websites you enable, Clackety checks whether you are typing in an editable area. It uses physical key codes and press and release events to pick a sound. It briefly tracks keys held down in memory. It does not read the text in fields, build a typing history, or save or upload keystrokes. Standard password inputs are excluded from playback.</li>
+  <li><strong>Websites.</strong> Clackety uses tab URLs available to it to identify the current site, apply your settings, and show toolbar status. It keeps the protocol and hostname of sites you add, such as <code>https://example.com</code>. It does not save document paths, query strings, page content, or a browsing history.</li>
+  <li><strong>Preferences.</strong> The selected keyboard, sound switch, site mode, and chosen sites are stored in Chrome&#x27;s local extension storage. The extension does not sync this information to a server.</li>
+  <li><strong>Installation check.</strong> The Clackety demo at <code>https://clackety.hunvreus.workers.dev</code> can ask Chrome whether the extension is installed. The extension replies with an installed flag so the page can display setup instructions. This local reply contains no settings, site list, or typing activity.</li>
+</ul>
+<h2>Sharing and retention</h2>
+<p>Clackety includes its code, fonts, and sounds in the installation package. It uses no analytics, advertising, or remote audio service. It does not transmit typing activity, site choices, URLs, or preferences to the developer or third parties. No personal data is sold or used for advertising. The extension uses information only to provide the features described here.</p>
+<p>Settings remain on this device until you change them or uninstall the extension. Pause sounds using the switch in the popup. To remove a site, select <strong>Some sites</strong> and use its trash button. You can also revoke site permissions in Chrome&#x27;s extension settings. Uninstalling the extension clears its local storage.</p>
+<h2>Contact</h2>
+<p>Contact <a href="https://github.com/hunvreus">Ronan Berder</a> through <a href="https://github.com/hunvreus/clackety/issues">Clackety support</a>. Issues are public. Please do not post private information, typed text, or sensitive website addresses.</p>
+</main>
+</body>
+</html>
