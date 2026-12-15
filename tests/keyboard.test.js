@@ -217,6 +217,24 @@ test('warm manual plays schedule synchronously and reuse stereo routes', async (
   await keyboard.destroy()
 })
 
+test('live stereo changes reuse the same samples and panners', async () => {
+  const keyboard = clackety({ switch: custom })
+  await keyboard.play('KeyA')
+  assert.equal(pans.length, 0)
+  keyboard.setStereo(1)
+  await keyboard.play('KeyA')
+  const full = pans[0].value
+  keyboard.setStereo(0.5)
+  await keyboard.play('KeyA')
+  assert.equal(pans[0].value, full / 2)
+  keyboard.setStereo(0)
+  await keyboard.play('KeyZ')
+  assert.equal(pans.length, 1)
+  assert.equal(decodes, 2)
+  assert.throws(() => keyboard.setStereo(2), RangeError)
+  await keyboard.destroy()
+})
+
 test('resume wakes existing audio without loading, playing or attaching listeners', async () => {
   let context
   let resumes = 0

@@ -21,6 +21,12 @@
           <button id="play" disabled aria-label="Play sample"><!-- icon:play --></button>
         </div>
       </div>
+      <div class="mix">
+        <label for="volume">Volume</label>
+        <input type="range" id="volume" min="0" max="100" disabled />
+        <span id="percent" aria-hidden="true"></span>
+        <label for="stereo">Stereo <input type="checkbox" id="stereo" disabled /></label>
+      </div>
       <div>
         <label for="mode">Play on</label>
         <select id="mode" disabled>

@@ -132,17 +132,18 @@ Relative URLs resolve against the page. Remote files require CORS access.
 
 ## Chrome extension
 
-Run `pnpm build:extension` after setup. In desktop Chrome, open
-`chrome://extensions`, enable Developer mode, click **Load unpacked** and
-choose `extension/dist/`. Local builds also create `extension/clackety.zip`. The published site serves the production build as `clackety-chrome.zip`.
-Unzip it before loading it. Reload the extension after rebuilding.
+[Download the Chrome preview](https://clackety.dev/clackety-chrome.zip) and unzip it into a permanent folder. In desktop Chrome, open `chrome://extensions`, enable **Developer mode**, click **Load unpacked** and select the folder containing `manifest.json`.
+
+For development, run `pnpm build:extension` after setup and load `extension/dist/`. Reload the extension after rebuilding.
 
 Choose **Some sites** and click **Add this site** on each site you want to hear.
 Choose **Allow** in Chrome’s permission prompt. The site is saved even if the popup closes.
 Use the trash button to remove a site. Choose **All sites** to play everywhere Chrome allows.
 When switching back, click **Restore site access** if Chrome needs access again.
 The toolbar key is orange when sounds are enabled on the current site and gray when paused or inactive.
-The Sound switch and Alt+Shift+K (Option+Shift+K on Mac) pause playback.
+Use the on/off switch or **Alt+Shift+K** (**Option+Shift+K** on Mac) to pause or resume typing sounds. The switch updates even when the popup is open. Check `chrome://extensions/shortcuts` to change the shortcut or assign it if Chrome left it blank.
+
+Choose a keyboard and press **Play** to preview it. **Volume** runs from 0% to 100% and starts at 55%. Uncheck **Stereo** to center every key. Both settings apply to previews and typing across enabled sites without reloading.
 
 One keyboard applies across documents and sites. Sites match by protocol and
 hostname. Earlier field-only picks require adding the site explicitly.
@@ -152,6 +153,8 @@ Settings stay in Chrome local storage. Clackety plays bundled samples locally
 and never saves or sends typed text or keystrokes.
 
 ## Development
+
+The repository build also supports `keyboard.setStereo(width)` for changing the stereo width from 0 to 1 during playback. The published npm package at 0.2.0 accepts `stereo` at initialization.
 
 Use Node 22.12+, pnpm 10 and FFmpeg with libmp3lame (`brew install ffmpeg`
 on macOS). Only contributors rebuilding or testing the library need FFmpeg.

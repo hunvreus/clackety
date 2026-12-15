@@ -7,7 +7,7 @@ Use English and the name Clackety. The manifest supplies the short description a
 ```text
 Give your keyboard a little character. Clackety plays mechanical keyboard sounds as you type in Chrome.
 
-Pick from 23 keyboards, from Cherry MX Black to IBM Buckling Spring. Press Play to hear a sample before you start typing.
+Pick from 23 keyboards, from Cherry MX Black to IBM Buckling Spring. Press Play to hear a sample. Adjust the volume or turn off stereo to center the sound.
 
 Want sound in your notes and email? Choose Some sites, then click Add this site on each one. Choose All sites if you want sounds wherever Chrome allows extensions to run.
 
@@ -27,25 +27,25 @@ All sounds are included. No account, tracking, or streaming. Clackety uses key p
 ### Permission justifications
 
 - **activeTab** — Identify the current site when the user opens the toolbar popup so they can add that site before persistent access has been granted.
-- **storage** — Save the selected keyboard, sound switch, play mode and chosen sites in local Chrome storage.
+- **storage** — Save the selected keyboard, volume, stereo setting, sound switch, play mode and chosen sites in local Chrome storage.
 - **scripting** — Register packaged scripts on authorized pages and activate them in existing tabs so a new selection takes effect without reloading.
 - **Optional host access** — Users can enable sounds on any HTTP or HTTPS site. Some sites requests access to the chosen site. All sites requests access across HTTP and HTTPS. Access lets Clackety detect typing and play sounds on approved pages.
 - **Remote code** — No. The extension bundles its scripts, fonts and sound packs. The Clackety homepage can check installation status locally. It receives only an installed flag.
 
-Review the [data FAQ](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq) and [policy](../../PRIVACY.md) before certifying. For disclosure of data used, include User activity (physical key events processed in memory) and Web history (tab URLs for matching and user-selected sites stored locally). Clackety reads no field values and retains no keystroke or browsing history. These data stay on the device. No sale, advertising, unrelated use or credit decisions. Verify each certification against the current dashboard wording.
+Review the [data FAQ](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq) and [privacy policy](https://clackety.dev/privacy) before certifying. For disclosure of data used, include User activity (physical key events processed in memory) and Web history (tab URLs for matching and user-selected sites stored locally). Clackety reads no field values and retains no keystroke or browsing history. These data stay on the device. No sale, advertising, unrelated use or credit decisions. Verify each certification against the current dashboard wording.
 
 ## Reviewer test instructions
 
 No account or login required.
 
-1. Open https://www.wikipedia.org/ and open Clackety from the extensions menu. Choose a keyboard and press Play.
+1. Open https://www.wikipedia.org/ and open Clackety from the extensions menu. Choose a keyboard and press Play. Change Volume, uncheck Stereo and press Play again to hear the centered sound.
 2. Select Some sites, click Add this site and allow Chrome's site permission. Type in the search box. The toolbar key should be orange when enabled.
-3. Toggle the switch off and type again. Resume with the switch or Alt+Shift+K (Option+Shift+K on Mac) if assigned.
+3. Toggle the switch off and type again. Resume with the switch or Alt+Shift+K (Option+Shift+K on Mac) if assigned. With the popup open, check that the switch follows the shortcut. Reopen the popup to verify that Volume and Stereo were saved.
 4. Remove the site using its trash button. Sounds should stop. All sites is optional and requests wider access. Use regular top-level web pages for testing.
 
 ## Submission checklist
 
-1. Download `clackety.zip` and `icon-128.png` from the matching extension release on GitHub. For a local build, run `pnpm build:store` at the repository root. In the [developer dashboard](https://chrome.google.com/webstore/devconsole), verify the publisher contact email and create a new item with **clackety.zip** only.
+1. Use the matching [GitHub extension release](https://github.com/hunvreus/clackety/releases/tag/extension-v0.2.0) for `clackety.zip` and `icon-128.png`. Verify them with `shasum -a 256 -c SHA256SUMS`. For a local build, run `pnpm build:store` at the repository root. In the [developer dashboard](https://chrome.google.com/webstore/devconsole), verify the publisher contact email and create a new item with **clackety.zip** only. If the item already exists, use **Package → Upload new package** on that item instead. Google requires an increased manifest version for updates.
 2. Use **icon-128.png** and choose one to five screenshots. Use the three 1280×800 screenshots in **images/** in numbered order. The first illustrates the keyboard sounds. The other two show the actual popup with example sites and the pause shortcut. The 440×280 small and 1400×560 marquee promo tiles are optional.
 3. Enter the listing, privacy practices, reviewer instructions and distribution choices. Preview the listing. Choose deferred publishing if you want to control when it goes live after review.
 4. Once public, configure CLACKETY_STORE_ID for the redesigned site using the assigned ID and deploy it. Verify the store link and installation detection.

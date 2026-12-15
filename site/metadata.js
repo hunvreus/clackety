@@ -97,11 +97,12 @@ export default function metadata() {
 
 > ${description}
 
-The Chrome extension plays sounds on all sites or selected sites. The library adds keyboard sounds inside a web page. It requires Web Audio and a user gesture. It does not listen to typing in other apps.
+The Chrome extension plays sounds on all sites or selected sites. Volume and stereo settings apply to previews and typing. The library adds keyboard sounds inside a web page. It requires Web Audio and a user gesture. It does not listen to typing in other apps.
 
 ## Resources
 
-- [Chrome extension preview](${site}#chrome)
+- [Chrome extension privacy policy](${site}privacy)
+- [Chrome extension](${site}#chrome)
 - [Interactive demo](${site})
 - [Installation, API, switch names and custom samples](${site}clackety.md)
 - [npm package](${npm})

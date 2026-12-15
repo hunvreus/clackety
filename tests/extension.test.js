@@ -7,6 +7,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   all,
+  applyAudio,
   defaults,
   editable,
   preferences,
@@ -62,6 +63,16 @@ test('legacy field picks and exclusions never expand access on upgrade', () => {
   assert.equal(settings.everywhere, false)
   assert.equal(selected(settings, 'https://editor.example'), undefined)
   assert.equal(preferences(settings), settings)
+})
+test('audio preferences preserve older installs, silence and centered sound', () => {
+  const old = { sites: [site], voice: defaults.voice, paused: false, everywhere: false }
+  const calls = []
+  const player = { setVolume: v => calls.push(v), setStereo: v => calls.push(v) }
+  applyAudio(player, preferences(old))
+  applyAudio(player, preferences({ ...old, volume: 0, stereo: false }))
+  applyAudio(player, preferences({ ...old, volume: 2, stereo: 'off' }))
+  assert.deepEqual(calls, [0.55, 0.6, 0, 0, 0.55, 0.6])
+  assert.deepEqual(preferences(old).sites, old.sites)
 })
 test('skip passwords, readonly controls and non-text targets', () => {
   for (const type of ['password', 'hidden', 'submit', 'checkbox', 'file'])
@@ -228,4 +239,41 @@ test('store artwork has the expected dimensions and opaque RGB format', () => {
     assert.equal(png.readUInt32BE(20), height, name)
     assert.equal(png[25], 2, name)
   }
+})
+
+test('the open popup follows the shortcut and keeps pause when saving volume', async (t) => {
+  let changed, saved
+  const controls = {}
+  globalThis.document = {
+    documentElement: { dataset: {} },
+    getElementById(id) {
+      return controls[id] ??= { style: { setProperty() {} }, replaceChildren() {} }
+    },
+  }
+  globalThis.matchMedia = () => ({ addEventListener() {} })
+  globalThis.chrome = {
+    tabs: { query: async () => [{ url: site }] },
+    commands: { getAll: async () => [] },
+    storage: { local: {
+      get: async () => ({ settings: { ...defaults } }),
+      set: async ({ settings }) => { saved = structuredClone(settings) },
+      onChanged: { addListener(fn) { changed = fn } },
+    } },
+  }
+  t.after(() => {
+    delete globalThis.chrome
+    delete globalThis.document
+    delete globalThis.matchMedia
+  })
+  await import('../extension/src/popup.js')
+  assert.equal(controls.power.checked, true)
+  controls.volume.valueAsNumber = 80
+  controls.volume.oninput()
+  changed({ settings: { newValue: { ...defaults, paused: true } } })
+  assert.equal(controls.power.checked, false)
+  await controls.volume.onchange()
+  assert.equal(saved.paused, true)
+  assert.equal(saved.volume, 0.8)
+  changed({ settings: { newValue: { ...saved, paused: false } } })
+  assert.equal(controls.power.checked, true)
 })

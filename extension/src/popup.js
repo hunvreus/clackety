@@ -1,4 +1,4 @@
-import { all, preferences, siteFor } from './rules.js'
+import { all, applyAudio, preferences, siteFor } from './rules.js'
 const $ = (id) => document.getElementById(id)
 const palette = matchMedia('(prefers-color-scheme: dark)')
 function syncTheme() {
@@ -18,9 +18,21 @@ chrome.commands.getAll().then((commands) => {
   $('shortcut').parentElement.hidden = false
 })
 
+// The shortcut runs in the worker. Keep in-progress slider edits and focus intact.
+chrome.storage.local.onChanged.addListener(({ settings: change }) => {
+  if (!change) return
+  const next = preferences(change.newValue)
+  if (!settings) settings = next
+  else settings.paused = next.paused
+  $('power').checked = !settings.paused
+})
+
 function render() {
   $('power').checked = !settings.paused
   $('voice').value = settings.voice
+  $('stereo').checked = settings.stereo
+  $('volume').value = Math.round(settings.volume * 100)
+  updateAudio()
   $('mode').value = settings.everywhere ? 'all' : 'some'
   $('sites').hidden = settings.everywhere
   $('add').hidden = settings.sites.includes(site)
@@ -102,7 +114,8 @@ async function preview(voice) {
       import('./sample.js'),
     ])
     if (!current()) return
-    sample ??= clackety({ switch: voice, volume: 0.55, stereo: 0.6 })
+    sample ??= clackety({ switch: voice })
+    applyAudio(sample, settings)
     await Promise.all([sample.setSwitch(voice), playSequence(sample, current)])
   } catch {
     if (current()) $('status').textContent = 'Could not play this sound.'
@@ -110,6 +123,21 @@ async function preview(voice) {
     if (current()) setPlaying(false)
   }
 }
+function updateAudio() {
+  $('percent').textContent = $('volume').value + '%'
+  $('volume').style.setProperty('--level', $('percent').textContent)
+  if (sample) applyAudio(sample, settings)
+}
+$('volume').oninput = () => {
+  settings.volume = $('volume').valueAsNumber / 100
+  updateAudio()
+}
+$('volume').onchange = action(() => chrome.storage.local.set({ settings }))
+$('stereo').onchange = action(async () => {
+  settings.stereo = $('stereo').checked
+  updateAudio()
+  await chrome.storage.local.set({ settings })
+})
 $('power').onchange = action(async () => {
   settings.paused = !$('power').checked
   await save()
@@ -141,9 +169,9 @@ $('mode').onchange = action(async () => {
 Promise.all([activeTab, storedSettings])
   .then(([[current], stored]) => {
     site = current?.url && siteFor(current.url)
-    settings = preferences(stored.settings)
+    settings ??= preferences(stored.settings)
     render()
-    for (const id of ['power', 'mode', 'voice', 'play']) $(id).disabled = false
+    for (const id of ['power', 'mode', 'voice', 'play', 'volume', 'stereo']) $(id).disabled = false
   })
   .catch(() => {
     $('status').textContent = 'Could not load your settings. Reopen Clackety.'

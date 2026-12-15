@@ -1,5 +1,5 @@
 import { clackety } from './engine/index.js'
-import { editable, preferences, selected, siteFor } from './rules.js'
+import { applyAudio, editable, preferences, selected, siteFor } from './rules.js'
 
 export async function attach() {
   const site = siteFor(location.href)
@@ -16,7 +16,8 @@ export async function attach() {
       sound = undefined
       return
     }
-    sound ??= clackety({ switch: next, volume: 0.55, stereo: 0.6 })
+    sound ??= clackety({ switch: next })
+    applyAudio(sound, settings)
     sound.setSwitch(next).catch(() => {
       if (voice === next) voice = undefined
     })
@@ -30,8 +31,10 @@ export async function attach() {
   }
   chrome.storage.local.onChanged.addListener((changes) => {
     if (!changes.settings) return
+    const previous = settings
     settings = preferences(changes.settings.newValue)
-    reset()
+    if (sound) applyAudio(sound, settings)
+    if (selected(previous, site) !== selected(settings, site)) reset()
   })
   reset()
   document.addEventListener('visibilitychange', reset)

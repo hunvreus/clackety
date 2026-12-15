@@ -4,6 +4,7 @@
 
 ### Added
 
+- The library now supports `keyboard.setStereo(width)` without reloading samples.
 - Chrome extension 0.1.0 with 23 local sound packs, per-site permissions, a pause shortcut and an active-site toolbar indicator.
 - Public privacy policy, extension installation guide and automatic installation detection for configured Chrome Web Store listings.
 - GitHub Actions builds the extension on each push and publishes a tested ZIP, icon and checksums for matching extension tags.
@@ -21,6 +22,16 @@
 
 - The demo requests audio resume on tab return.
 - The extension saves a site even when Chrome's permission prompt closes the popup.
+
+## [Chrome extension 0.2.0](https://github.com/hunvreus/clackety/releases/tag/extension-v0.2.0) - 2026-12-15
+
+### Added
+
+- Adjust volume from 0% to 100% or turn off stereo to center the sound. Both settings are saved locally and apply to previews and typing in open tabs. Existing installs keep 55% volume and stereo enabled.
+
+### Fixed
+
+- The open popup follows the pause shortcut and preserves its state when editing other controls.
 
 ## [0.2.0](https://github.com/hunvreus/clackety/releases/tag/v0.2.0) - 2026-12-14
 

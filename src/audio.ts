@@ -92,7 +92,7 @@ for (const row of rows) {
   })
 }
 
-export function createPlayer(output: GainNode, pitch: number, stereo: number) {
+export function createPlayer(output: GainNode, pitch: number) {
   const context = output.context
   const release = context.createGain()
   release.gain.value = 0.75
@@ -101,7 +101,7 @@ export function createPlayer(output: GainNode, pitch: number, stereo: number) {
   // The keyboard has a small fixed set of pan positions. Reuse the routing
   // across overlapping notes, keeping the quieter releases on their own bus.
   const routes = {down: new Map<number, StereoPannerNode>(), up: new Map<number, StereoPannerNode>()}
-  return (pack: Decoded, code: string, phase: Phase) => {
+  return (pack: Decoded, code: string, phase: Phase, stereo: number) => {
     const key = code === 'NumpadEnter' ? 'Enter' : code
     const sounds = (pack.get(code) ?? pack.get(key) ?? pack.get('default'))?.[phase]
     if (!sounds?.length) return false
@@ -111,14 +111,17 @@ export function createPlayer(output: GainNode, pitch: number, stereo: number) {
     source.buffer = clip.buffer
     source.playbackRate.value = 1 + (Math.random() * 2 - 1) * pitch
     const destination = phase === 'down' ? output : release
-    const pan = stereo && (positions.get(key) ?? 0) * stereo
-    if (pan) {
-      let panner = routes[phase].get(pan)
+    const position = stereo && positions.get(key)
+    if (position) {
+      const pan = position * stereo
+      let panner = routes[phase].get(position)
       if (!panner) {
         panner = context.createStereoPanner()
         panner.pan.value = pan
         panner.connect(destination)
-        routes[phase].set(pan, panner)
+        routes[phase].set(position, panner)
+      } else if (panner.pan.value !== Math.fround(pan)) {
+        panner.pan.value = pan
       }
       source.connect(panner)
     } else {
