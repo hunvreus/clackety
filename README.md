@@ -114,7 +114,26 @@ For fast first input, call `keyboard.preload()` when the editor opens, then
 built-in switches. A key held across a switch change keeps its original release
 sound. Custom recordings retain their original timing.
 
-Use `keyboard.setStereo(width)` to change stereo width from 0 to 1 during playback. Call `keyboard.resume()` to wake an existing audio context when a tab becomes visible again.
+Use `keyboard.setStereo(width)` to change stereo width from 0 to 1 during playback.
+
+### Optional tab handling
+
+The library leaves audio suspension to your app. Starting with 0.2.2,
+`suspend()` pauses an existing context, drops pending notes and keeps decoded
+sounds ready. Both manual and automatic playback stay silent until `resume()`.
+Neither method creates a context. After preloading, you can use them together.
+
+```js
+function onVisibilityChange() {
+  if (document.hidden) keyboard.suspend()
+  else keyboard.resume()
+}
+document.addEventListener('visibilitychange', onVisibilityChange)
+// On teardown, remove the listener before destroying the keyboard.
+```
+
+The browser may require a user gesture to resume playback. A discarded tab
+loads a new page and loses its cache.
 
 ## Custom sounds
 

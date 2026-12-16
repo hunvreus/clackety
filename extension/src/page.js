@@ -33,9 +33,14 @@ export async function attach() {
     }
     if (editable(el) && !document.hidden) return selected(settings, site)
   }
-  function reset() {
+  function reset(el = document.activeElement) {
     held.clear()
-    prepare(choose(document.activeElement))
+    if (chrome.runtime?.id && selected(settings, site) && (document.hidden || !editable(el))) {
+      sound?.suspend()
+      return
+    }
+    prepare(choose(el))
+    sound?.resume()
   }
   chrome.storage.local.onChanged.addListener((changes) => {
     if (!changes.settings) return
@@ -45,13 +50,13 @@ export async function attach() {
     if (selected(previous, site) !== selected(settings, site)) reset()
   })
   reset()
-  document.addEventListener('visibilitychange', reset, { signal })
+  document.addEventListener('visibilitychange', () => reset(), { signal })
+  window.addEventListener('focus', () => reset(), { signal })
   window.addEventListener('blur', () => held.clear(), { signal })
   window.addEventListener(
     'focusin',
     (event) => {
-      held.clear()
-      prepare(choose(event.composedPath()[0]))
+      reset(event.composedPath()[0])
     },
     { capture: true, signal },
   )

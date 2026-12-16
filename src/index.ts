@@ -20,6 +20,8 @@ export interface Keyboard {
   enable(): Promise<void>
   disable(): void
   preload(): Promise<void>
+  /** Pause existing audio and retain decoded samples until resume(). */
+  suspend(): void
   /** Best-effort wake of an existing audio context. Does not play or attach listeners. */
   resume(): void
   setSwitch(selection: Switch): Promise<void>
@@ -53,14 +55,18 @@ export function clackety(options: Options = {}): Keyboard {
   const pressed = new Map<string, Decoded>()
   const resuming = new Map<string, Promise<void>>()
 
+  function connect(ctx: AudioContext) {
+    output = ctx.createGain()
+    output.gain.value = volume
+    output.connect(ctx.destination)
+    player = createPlayer(output, pitch, stereo)
+  }
+
   function audio() {
     if (destroyed) throw new Error('Keyboard has been destroyed')
     if (!context) {
       context = new AudioContext({ latencyHint: 'interactive' })
-      output = context.createGain()
-      output.gain.value = volume
-      output.connect(context.destination)
-      player = createPlayer(output, pitch, stereo)
+      connect(context)
     }
     return context
   }
@@ -86,7 +92,7 @@ export function clackety(options: Options = {}): Keyboard {
   }
 
   function unlock() {
-    if (context && context.state !== 'running' && context.state !== 'closed') {
+    if (player && context && context.state !== 'running' && context.state !== 'closed') {
       void context.resume().catch(() => {})
     }
   }
@@ -102,6 +108,7 @@ export function clackety(options: Options = {}): Keyboard {
 
   function onKey(event: Event) {
     const { code, repeat, isComposing } = event as KeyboardEvent
+    if (!player) return
     if (event.type === 'keydown') {
       if (!code || repeat || isComposing || pressed.has(code) || resuming.has(code)) return
       if (context?.state === 'running') {
@@ -136,11 +143,28 @@ export function clackety(options: Options = {}): Keyboard {
   return {
     get enabled() { return !!listeners },
     preload,
-    resume: unlock,
+    suspend() {
+      if (!context || !player || destroyed) return
+      clear()
+      // Disconnect ringing notes so their frozen tails cannot replay on wake.
+      output?.disconnect()
+      output = undefined
+      player = undefined
+      const ctx = context
+      void ctx.suspend().then(() => {
+        // A quick return can precede completion of the suspend request.
+        if (player && context === ctx) unlock()
+      }).catch(() => {})
+    },
+    resume() {
+      if (!context || destroyed) return
+      if (!player) connect(context)
+      unlock()
+    },
     async enable() {
       const ctx = audio()
       // Outside a gesture, resume() can stay pending until the first user input.
-      const resume = ctx.state === 'suspended' ? ctx.resume() : undefined
+      const resume = player && ctx.state === 'suspended' ? ctx.resume() : undefined
       const ready = globalThis.navigator?.userActivation?.isActive ? resume : undefined
       if (!ready) void resume?.catch(() => {})
       if (!listeners) {
@@ -178,14 +202,18 @@ export function clackety(options: Options = {}): Keyboard {
     },
     async play(code = 'Space', phase = 'down') {
       const ctx = audio()
+      const current = player
+      if (!current) return
       if (pack && pending && ctx.state === 'running' && active === pending) {
-        player?.play(pack, code, phase)
+        current.play(pack, code, phase)
         return
       }
       const ready = preload()
       const request = pending
       await Promise.all([ready, ctx.state === 'suspended' && ctx.resume()])
-      if (request === pending && pack && ctx.state === 'running') player?.play(pack, code, phase)
+      if (current === player && request === pending && pack && ctx.state === 'running') {
+        current.play(pack, code, phase)
+      }
     },
     async destroy() {
       if (destroyed) return

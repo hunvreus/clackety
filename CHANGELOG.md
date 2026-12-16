@@ -19,8 +19,14 @@
 
 ### Fixed
 
-- The demo requests audio resume on tab return.
+- The extension suspends audio in hidden tabs and reuses decoded sounds when an eligible editor regains focus. The demo also requests audio resume when a frozen page returns.
 - The extension saves a site even when Chrome's permission prompt closes the popup.
+
+## [0.2.2](https://github.com/hunvreus/clackety/tree/v0.2.2) - 2026-12-16
+
+### Added
+
+- Optional `keyboard.suspend()` pauses playback and keeps decoded samples available for `keyboard.resume()`.
 
 ## [0.2.1](https://github.com/hunvreus/clackety/tree/v0.2.1) - 2026-12-16
 

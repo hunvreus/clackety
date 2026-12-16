@@ -279,3 +279,58 @@ test('resume wakes existing audio without loading, playing or attaching listener
   keyboard.resume()
   assert.equal(resumes, 2)
 })
+
+test('suspension is opt-in and retains decoded audio without replaying held keys', async () => {
+  let contexts = 0
+  let suspends = 0
+  globalThis.AudioContext = class extends AudioContext {
+    constructor() { super(); contexts++ }
+    async suspend() { suspends++; this.state = 'suspended' }
+  }
+  const keyboard = clackety({ target, switch: custom })
+  keyboard.suspend()
+  assert.equal(contexts, 0)
+  await keyboard.enable()
+  document.dispatchEvent(new Event('visibilitychange'))
+  assert.equal(suspends, 0)
+  key('ShiftLeft')
+  keyboard.suspend()
+  keyboard.suspend()
+  target.dispatchEvent(new Event('pointerdown'))
+  key('KeyA')
+  await keyboard.play('KeyA')
+  await keyboard.preload()
+  assert.equal(suspends, 1)
+  assert.deepEqual(played, ['tick'])
+  keyboard.resume()
+  key('ShiftLeft', 'keyup')
+  key('KeyA')
+  key('KeyA', 'keyup')
+  assert.deepEqual(played, ['tick', 'tick', 'tock'])
+  assert.equal(contexts, 1)
+  assert.equal(decodes, 2)
+  await keyboard.destroy()
+  keyboard.suspend()
+})
+
+test('a fast tab return wakes a late suspension and drops pending plays', async () => {
+  const pause = Promise.withResolvers()
+  let context
+  globalThis.AudioContext = class extends AudioContext {
+    constructor() { super(); context = this }
+    async suspend() { await pause.promise; this.state = 'suspended' }
+  }
+  const keyboard = clackety()
+  const pending = keyboard.play('KeyA')
+  keyboard.suspend()
+  keyboard.resume()
+  pause.resolve()
+  await pending
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(context.state, 'running')
+  assert.deepEqual(played, [])
+  await keyboard.play('KeyA')
+  assert.deepEqual(played, ['MP3'])
+  assert.equal(decodes, 1)
+  await keyboard.destroy()
+})

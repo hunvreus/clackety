@@ -250,7 +250,11 @@ document.addEventListener('keyup', (event) => release(event.code))
 function wakeAudio() {
   if (!document.hidden && navigator.userActivation?.hasBeenActive !== false) sound.resume()
 }
-document.addEventListener('visibilitychange', wakeAudio)
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) stopPreview()
+  else wakeAudio()
+})
+document.addEventListener('resume', wakeAudio)
 window.addEventListener('focus', wakeAudio)
 window.addEventListener('pageshow', (event) => {
   if (event.persisted) wakeAudio()
