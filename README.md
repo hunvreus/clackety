@@ -114,6 +114,8 @@ For fast first input, call `keyboard.preload()` when the editor opens, then
 built-in switches. A key held across a switch change keeps its original release
 sound. Custom recordings retain their original timing.
 
+Use `keyboard.setStereo(width)` to change stereo width from 0 to 1 during playback. Call `keyboard.resume()` to wake an existing audio context when a tab becomes visible again.
+
 ## Custom sounds
 
 ```ts
@@ -153,8 +155,6 @@ Settings stay in Chrome local storage. Clackety plays bundled samples locally
 and never saves or sends typed text or keystrokes.
 
 ## Development
-
-The repository build also supports `keyboard.setStereo(width)` for changing the stereo width from 0 to 1 during playback. The published npm package at 0.2.0 accepts `stereo` at initialization.
 
 Use Node 22.12+, pnpm 10 and FFmpeg with libmp3lame (`brew install ffmpeg`
 on macOS). Only contributors rebuilding or testing the library need FFmpeg.

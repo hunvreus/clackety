@@ -5,11 +5,9 @@
 ### Added
 
 - The web demo has an orange Play button, a speaker button with the same volume slider and Stereo checkbox as the extension. Both audio settings persist locally. The sound panel fades and scales from the speaker button unless reduced motion is enabled.
-- The library now supports `keyboard.setStereo(width)` without reloading samples.
 - Chrome extension 0.1.0 with 23 local sound packs, per-site permissions, a pause shortcut and an active-site toolbar indicator.
 - Public privacy policy, extension installation guide and automatic installation detection for configured Chrome Web Store listings.
 - GitHub Actions builds the extension on each push and publishes a tested ZIP, icon and checksums for matching extension tags.
-- `keyboard.resume()` attempts to wake existing audio without playing samples or adding listeners.
 
 ### Changed
 
@@ -21,10 +19,19 @@
 
 ### Fixed
 
-- Cherry MX, Everglide and Topre Purple Hybrid PBT now play the return sound on keyup, including when holding Shift. Removed extra strikes from Cherry MX Red PBT F6.
-
 - The demo requests audio resume on tab return.
 - The extension saves a site even when Chrome's permission prompt closes the popup.
+
+## [0.2.1](https://github.com/hunvreus/clackety/tree/v0.2.1) - 2026-12-16
+
+### Added
+
+- The library now supports `keyboard.setStereo(width)` without reloading samples.
+- `keyboard.resume()` attempts to wake existing audio without playing samples or adding listeners.
+
+### Fixed
+
+- Cherry MX, Everglide and Topre Purple Hybrid PBT now play the return sound on keyup, including when holding Shift. Removed extra strikes from Cherry MX Red PBT F6.
 
 ## [Chrome extension 0.2.2](https://github.com/hunvreus/clackety/releases/tag/extension-v0.2.2) - 2026-12-15
 

@@ -1,6 +1,6 @@
 {
   "name": "clackety",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Mechanical keyboard sounds for the web, with lazy-loaded switches and no runtime dependencies.",
   "license": "MIT",
   "repository": "github:hunvreus/clackety",
