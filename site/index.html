@@ -90,36 +90,17 @@
           <p>
             Hear every keystroke in your notes and email. Leave the rest of the web quiet.
           </p>
-          <a class="btn download" id="get-extension" href="/clackety-chrome.zip" download>
-            Get the preview (.zip)
-          </a>
-          <span id="installed" hidden
-            >Installed in Chrome</span
-          >
+          <a class="btn download" id="get-extension" href="__STORE_URL__"
+             data-store-id="__STORE_ID__" target="_blank" rel="noopener">Add to Chrome</a>
+          <span id="installed" hidden>Installed in Chrome</span>
         </div>
         <div class="manual">
-          <div id="preview-help">
-            <h3>Install the preview</h3>
-            <ol>
-              <li>Unzip the file and keep the folder somewhere permanent.</li>
-              <li>Open <code>chrome://extensions</code> and turn on <b>Developer mode</b>.</li>
-              <li>
-                Click <b>Load unpacked</b> and choose the folder containing
-                <code>manifest.json</code>.
-              </li>
-              <li>Open Clackety on a site and choose where to play.</li>
-            </ol>
-          </div>
-          <div id="extension-help" hidden>
-            <h3>Choose where to play</h3>
-            <ol>
-              <li>Open a website and select <b>Clackety</b> in Chrome’s Extensions menu.</li>
-              <li>Choose a keyboard and press <b>Play</b>. Adjust <b>Volume</b> or uncheck <b>Stereo</b> to center the sound.</li>
-              <li>
-                Choose <b>All sites</b> and grant access, or choose <b>Some sites</b> and click <b>Add this site</b>.
-              </li>
-            </ol>
-          </div>
+          <h3>Choose where to play</h3>
+          <ol>
+            <li>Open a website and select <b>Clackety</b> from Chrome’s Extensions menu.</li>
+            <li>Choose a keyboard and press <b>Play</b> to hear it.</li>
+            <li>Choose <b>All sites</b>, or select <b>Some sites</b> and click <b>Add this site</b>. Allow access when Chrome asks.</li>
+          </ol>
           <p>Sound plays locally. Clackety skips password inputs and never saves what you type.</p>
         </div>
       </section>

@@ -6,9 +6,9 @@ async function detect() {
   let installed = false
   if (runtime?.sendMessage) {
     try {
-      const id =
-        button.dataset.storeId ||
-        (local && (await fetch('/__clackety-local-id').then((res) => res.text())))
+      const id = local
+        ? await fetch('/__clackety-local-id').then((res) => res.text())
+        : button.dataset.storeId
       if (id && /^[a-p]{32}$/.test(id)) {
         const result = await runtime.sendMessage(id, { type: 'clackety:installed' })
         installed = result?.installed === true
@@ -19,11 +19,8 @@ async function detect() {
   }
   button.hidden = installed
   document.getElementById('installed').hidden = !installed
-  document.getElementById('preview-help').hidden = installed || !!button.dataset.storeId
-  document.getElementById('extension-help').hidden = !installed && !button.dataset.storeId
 }
 export function detectInstallation() {
-  if (!button.dataset.storeId && !local) return
   void detect()
   window.addEventListener('focus', detect)
 }

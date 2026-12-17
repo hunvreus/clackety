@@ -11,6 +11,7 @@
 
 ### Changed
 
+- The website links to the Chrome Web Store and checks whether Clackety is installed.
 - Updated the README banner, social card and Chrome Web Store artwork to match the live keyboard.
 - Clackety now lives at https://clackety.dev. Extension 0.1.1 allows the new site to check installation status.
 - The redesigned website and extension share a sound preview, light and dark themes, and beveled controls. The demo starts with Cherry MX Black ABS.
@@ -19,8 +20,15 @@
 
 ### Fixed
 
-- The extension suspends audio in hidden tabs and reuses decoded sounds when an eligible editor regains focus. The demo also requests audio resume when a frozen page returns.
+- The demo requests audio resume when a frozen page returns.
 - The extension saves a site even when Chrome's permission prompt closes the popup.
+
+## [Chrome extension 0.2.3](https://github.com/hunvreus/clackety/releases/tag/extension-v0.2.3) - 2026-12-17
+
+### Fixed
+
+- All 23 sound packs now play separate press and release sounds. Holding Shift keeps the return sound silent until you let go.
+- The extension suspends audio in hidden tabs and reuses decoded sounds when an eligible editor regains focus.
 
 ## [0.2.2](https://github.com/hunvreus/clackety/tree/v0.2.2) - 2026-12-16
 

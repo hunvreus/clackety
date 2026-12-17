@@ -45,7 +45,7 @@ No account or login required.
 
 ## Submission checklist
 
-1. Use the matching [GitHub extension release](https://github.com/hunvreus/clackety/releases) for `clackety.zip` and `icon-128.png`. Verify them with `shasum -a 256 -c SHA256SUMS`. For a local build, run `pnpm build:store` at the repository root. In the [developer dashboard](https://chrome.google.com/webstore/devconsole), verify the publisher contact email and create a new item with **clackety.zip** only. If the item already exists, use **Package → Upload new package** on that item instead. Google requires an increased manifest version for updates.
+1. Use the matching [GitHub extension release](https://github.com/hunvreus/clackety/releases) for `clackety.zip` and `icon-128.png`. Verify them with `shasum -a 256 -c SHA256SUMS`. For a local build, run `pnpm build:store` at the repository root. In the [developer dashboard](https://chrome.google.com/webstore/devconsole), open the existing Clackety item and use **Package → Upload new package**. Google requires an increased manifest version for updates.
 2. Use **icon-128.png** and choose one to five screenshots. Use the three 1280×800 screenshots in **images/** in numbered order. The first illustrates the keyboard sounds. The other two show the actual popup with example sites and the pause shortcut. The 440×280 small and 1400×560 marquee promo tiles are optional.
 3. Enter the listing, privacy practices, reviewer instructions and distribution choices. Preview the listing. Choose deferred publishing if you want to control when it goes live after review.
-4. Once public, configure CLACKETY_STORE_ID for the redesigned site using the assigned ID and deploy it. Verify the store link and installation detection.
+4. Submit for review. Once approved, verify the store version and installation detection at https://clackety.dev/.

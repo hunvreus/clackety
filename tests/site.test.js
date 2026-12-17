@@ -28,6 +28,7 @@ test('static page exposes each switch, consistent metadata and Markdown', () => 
   assert.equal(meta['og:image'], meta['twitter:image'])
   assert.equal(meta['og:description'], meta.description)
   const data = JSON.parse(tags.find((t) => t.attrs.type === 'application/ld+json').children)
+  assert.equal(data.targetProduct.installUrl, 'https://chromewebstore.google.com/detail/clackety/higdnmjaknpgbkddkpfcigmnphhgoajc')
   assert.equal(data.name, 'Clackety')
   assert.equal(data.url, tags.find((t) => t.attrs.rel === 'canonical').attrs.href)
   assert.equal(data.image, meta['og:image'])
@@ -55,7 +56,7 @@ test('homepage serves Markdown only when explicitly preferred', async () => {
 })
 
 test('website serves the packaged extension and uses icons for theme, cycling and copying', () => {
-  const plugin = assets('')
+  const plugin = assets()
   const html = plugin.transformIndexHtml(readFileSync('site/index.html', 'utf8'))
   assert.doesNotMatch(html, /<!-- icon:/)
   assert.equal(html.match(/<svg /g).length, 10)
@@ -79,13 +80,15 @@ test('website serves the packaged extension and uses icons for theme, cycling an
   assert.equal(touch.readUInt32BE(20), 180)
 })
 
-test('the install link changes only when a valid store listing is configured', () => {
+test('the public store link and installation check use the same listing', () => {
   const source = readFileSync('site/index.html', 'utf8')
   const id = 'abcdefghijklmnop'.repeat(2)
   assert.throws(() => assets('invalid'))
-  assert.match(assets('').transformIndexHtml(source), /Get the preview/)
-  const html = assets(id).transformIndexHtml(source)
-  assert.ok(html.includes('https://chromewebstore.google.com/detail/' + id))
+  const html = assets().transformIndexHtml(source)
+  assert.ok(html.includes('https://chromewebstore.google.com/detail/clackety/higdnmjaknpgbkddkpfcigmnphhgoajc'))
+  assert.ok(html.includes('data-store-id="higdnmjaknpgbkddkpfcigmnphhgoajc"'))
+  assert.doesNotMatch(html, /Load unpacked|Get the preview|Developer mode/)
+  assert.ok(assets(id).transformIndexHtml(source).includes('data-store-id="' + id + '"'))
   assert.match(html, /Add to Chrome/)
   assert.doesNotMatch(html, /href="\/clackety-chrome.zip"/)
 })

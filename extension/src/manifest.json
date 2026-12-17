@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Clackety",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Mechanical keyboard sounds for all sites or just the sites you choose. All 23 sound packs play locally.",
   "minimum_chrome_version": "102",
   "icons": {

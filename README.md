@@ -4,7 +4,7 @@ Mechanical keyboard sounds for the web. Add press and release sounds to an edito
 a typing game, or a whole page. Works with JavaScript and TypeScript, with no runtime
 dependencies.
 
-[Try the interactive keyboard](https://clackety.dev/)
+[Try the interactive keyboard](https://clackety.dev/) · [Add to Chrome](https://chromewebstore.google.com/detail/clackety/higdnmjaknpgbkddkpfcigmnphhgoajc)
 
 The demo follows your system theme until you select light or dark in the header. Your browser remembers the choice.
 
@@ -153,7 +153,7 @@ Relative URLs resolve against the page. Remote files require CORS access.
 
 ## Chrome extension
 
-[Download the Chrome preview](https://clackety.dev/clackety-chrome.zip) and unzip it into a permanent folder. In desktop Chrome, open `chrome://extensions`, enable **Developer mode**, click **Load unpacked** and select the folder containing `manifest.json`.
+[Install Clackety from the Chrome Web Store](https://chromewebstore.google.com/detail/clackety/higdnmjaknpgbkddkpfcigmnphhgoajc). Open a website and select **Clackety** from Chrome’s Extensions menu.
 
 For development, run `pnpm build:extension` after setup and load `extension/dist/`. Reload the extension after rebuilding. When upgrading from 0.2.0 or earlier, refresh previously open websites once to clear old sound listeners.
 
@@ -205,9 +205,8 @@ Cloudflare Workers Builds deploys the [demo](https://clackety.dev/) on pushes to
 The extension and npm package have separate versions. GitHub Actions builds and tests the extension on each push and pull request. For a release, update the version in `extension/src/manifest.json`, commit it and push an `extension-v<version>` tag on the tested commit. CI checks the tag against the manifest and attaches the production ZIP, icon and checksums to a [GitHub release](https://github.com/hunvreus/clackety/releases).
 
 Upload the release's `clackety.zip` to Google manually. For local verification, `pnpm build:store` writes `extension/store/upload/clackety.zip`.
-See the [store listing and submission checklist](extension/store/listing.md). Once the listing is public, set
-`CLACKETY_STORE_ID` to its 32-letter ID in Cloudflare Workers Builds and rebuild.
-Until then the site offers the unpacked preview. The site checks only this
+See the [store listing and submission checklist](extension/store/listing.md). The site links to the public listing by default. Set
+`CLACKETY_STORE_ID` to override its ID at build time. The site checks only this
 extension, on page load and when focus returns. The unpacked build can also be
 detected at `http://127.0.0.1:5199` with Vite preview. If the site moves domains,
 update the origin in the manifest, store build, metadata and Worker before publishing the extension.

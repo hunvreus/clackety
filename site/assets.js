@@ -38,21 +38,19 @@ function localId(server) {
   })
 }
 
-export default function assets(storeId = process.env.CLACKETY_STORE_ID) {
-  if (storeId && !/^[a-p]{32}$/.test(storeId)) throw Error('Invalid CLACKETY_STORE_ID')
+export const listingId = process.env.CLACKETY_STORE_ID || 'higdnmjaknpgbkddkpfcigmnphhgoajc'
+
+export function storeUrl(id = listingId) {
+  if (!/^[a-p]{32}$/.test(id)) throw Error('Invalid CLACKETY_STORE_ID')
+  return `https://chromewebstore.google.com/detail/clackety/${id}`
+}
+
+export default function assets(storeId = listingId) {
+  const url = storeUrl(storeId)
   return {
     name: 'clackety-assets',
     transformIndexHtml(html) {
-      if (storeId) {
-        html = html
-          .replace(
-            /<a class="btn download" id="get-extension"[^>]*>[\s\S]*?<\/a>/,
-            `<a class="btn download" id="get-extension" data-store-id="${storeId}" href="https://chromewebstore.google.com/detail/${storeId}" target="_blank" rel="noopener">Add to Chrome</a>`,
-          )
-          .replace('<div id="preview-help">', '<div id="preview-help" hidden>')
-          .replace('<div id="extension-help" hidden>', '<div id="extension-help">')
-      }
-      return inlineIcons(html)
+      return inlineIcons(html.replace('__STORE_URL__', url).replace('__STORE_ID__', storeId))
     },
     configurePreviewServer: localId,
     configureServer(server) {

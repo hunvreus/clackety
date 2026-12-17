@@ -1,6 +1,7 @@
 import { label } from '../scripts/switch-label.js'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
+import { storeUrl } from './assets.js'
 import { switches } from '../dist/index.js'
 
 const defaultSwitch = 'cherry-mx-black-abs'
@@ -43,6 +44,13 @@ const schema = {
   author: { '@type': 'Person', name: 'Ronan Berder', url: 'https://github.com/hunvreus' },
   codeRepository: repo,
   sameAs: npm,
+  targetProduct: {
+    '@type': 'SoftwareApplication',
+    name: 'Clackety for Chrome',
+    installUrl: storeUrl(),
+    applicationCategory: 'BrowserApplication',
+    operatingSystem: 'Desktop Chrome',
+  },
   programmingLanguage: ['JavaScript', 'TypeScript'],
   runtimePlatform: 'Web browser',
 }
@@ -102,7 +110,7 @@ The Chrome extension plays sounds on all sites or selected sites. Volume and ste
 ## Resources
 
 - [Chrome extension privacy policy](${site}privacy)
-- [Chrome extension](${site}#chrome)
+- [Add to Chrome](${storeUrl()})
 - [Interactive demo](${site})
 - [Installation, API, switch names and custom samples](${site}clackety.md)
 - [npm package](${npm})
