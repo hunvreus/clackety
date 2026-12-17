@@ -94,10 +94,21 @@ function action(fn) {
   }
 }
 async function grantAccess(site) {
-  const result = await chrome.runtime.sendMessage({ type: 'grant-access', site })
-  if (result.error) throw new Error(result.error)
-  settings = result.settings
-  render()
+  const origins = site === null ? all : [site + '/*']
+  // Start both calls in the gesture. The prompt can close this popup.
+  const key = 'grant:' + crypto.randomUUID()
+  const pending = chrome.storage.session.set({ [key]: { site, time: Date.now() } })
+  try {
+    const [, approved] = await Promise.all([pending, chrome.permissions.request({ origins })])
+    if (!approved) throw new Error('Site access was declined.')
+    // An existing grant produces no onAdded event.
+    const result = await chrome.runtime.sendMessage({ type: 'grant-access', site })
+    if (result.error) throw new Error(result.error)
+    settings = result.settings
+    render()
+  } finally {
+    await chrome.storage.session.remove(key)
+  }
 }
 function setPlaying(playing) {
   $('play').classList.toggle('playing', playing)
@@ -163,7 +174,6 @@ $('mode').onchange = action(async () => {
   mode.disabled = true
   try {
     if (mode.value === 'all') {
-      // Forward the gesture immediately. The worker saves approval even if Chrome closes the popup.
       await grantAccess(null)
       return
     }

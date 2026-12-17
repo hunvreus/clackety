@@ -150,11 +150,13 @@ test('Chrome ZIP contains the same unpacked extension and only the library JS it
   )
 })
 
-test('worker saves only approved sites even when the popup goes away', async (t) => {
-  let listener, decide, stored, command
+test('worker persists approved popup choices even after the popup closes', async (t) => {
+  let listener, added, stored, command
   const event = { addListener() {} }
   const popup = { url: 'chrome-extension://test/popup.html' }
-  const requests = []
+  const permissions = new Set()
+  const requests = {}
+  let writes = 0
   globalThis.chrome = {
     runtime: {
       getURL: (path) => 'chrome-extension://test/' + path,
@@ -162,52 +164,67 @@ test('worker saves only approved sites even when the popup goes away', async (t)
       onInstalled: event, onStartup: event, onMessageExternal: event,
     },
     commands: { onCommand: { addListener(fn) { command = fn } } },
-    tabs: { onActivated: event, onUpdated: event },
+    tabs: { onActivated: event, onUpdated: event, query: async () => [] },
+    scripting: {
+      getRegisteredContentScripts: async () => [],
+      registerContentScripts: async () => {},
+    },
     permissions: {
-      onAdded: event, onRemoved: event,
-      request({ origins }) {
-        requests.push(origins)
-        return new Promise((resolve) => { decide = resolve })
+      onAdded: { addListener(fn) { added = fn } },
+      onRemoved: event,
+      contains: async ({ origins }) => origins.every(origin => permissions.has(origin)),
+    },
+    storage: {
+      session: {
+        get: async () => structuredClone(requests),
+        remove: async key => { delete requests[key] },
+      },
+      local: {
+        onChanged: event,
+        get: async () => ({ settings: structuredClone(stored) }),
+        set: async ({ settings }) => { writes++; stored = settings },
       },
     },
-    storage: { local: {
-      onChanged: event,
-      get: async () => ({ settings: structuredClone(stored) }),
-      set: async ({ settings }) => { stored = settings },
-    } },
   }
   t.after(() => { delete globalThis.chrome })
   await import('../extension/src/worker.js')
   const message = { type: 'grant-access', site }
   assert.equal(listener(message, { url: site }, () => {}), undefined)
-  assert.equal(requests.length, 0)
   const send = (request) => new Promise((reply) => listener(request, popup, reply))
-  const denied = send(message)
-  decide(false)
-  assert.match((await denied).error, /declined/)
+  assert.match((await send(message)).error, /declined/)
   assert.equal(stored, undefined)
 
-  // No popup code runs after the grant.
-  assert.equal(listener(message, popup, () => {}), true)
-  assert.deepEqual(requests.at(-1), [site + '/*'])
-  decide(true)
-  await new Promise((resolve) => setImmediate(resolve))
-  assert.deepEqual(patterns(stored), [site + '/*'])
-  assert.deepEqual(patterns(preferences(undefined)), [])
-  const repeat = send(message)
-  decide(true)
-  await repeat
-  assert.deepEqual(stored.sites, [site])
-  const everywhere = send({ type: 'grant-access', site: null })
-  assert.deepEqual(requests.at(-1), all)
-  decide(true)
-  await everywhere
+  const origins = [site + '/*']
+  requests['grant:old'] = { site, time: 0 }
+  permissions.add(origins[0])
+  await added({ origins })
+  assert.equal(stored, undefined)
+  assert.deepEqual(requests, {})
+
+  requests['grant:site'] = { site, time: Date.now() }
+  await added({ origins: ['https://other.example/*'] })
+  assert.equal(stored, undefined)
+  // Only the browser event reaches the worker after popup dismissal.
+  await added({ origins })
+  assert.deepEqual(patterns(stored), origins)
+  assert.deepEqual(requests, {})
+  await send(message)
+  assert.equal(writes, 1)
+
+  requests['grant:all'] = { site: null, time: Date.now() }
+  permissions.add(all[0])
+  await added({ origins: [all[0]] })
+  assert.equal(stored.everywhere, false)
+  permissions.add(all[1])
+  await added({ origins: [all[1]] })
   assert.equal(stored.everywhere, true)
+  assert.deepEqual(requests, {})
   await command('toggle')
   assert.equal(await toolbarState(stored, site, null), 'Paused')
   await command('toggle')
   assert.equal(await toolbarState(stored, site, { contains: async () => true }), 'Active')
   assert.deepEqual(stored.sites, [site])
+  await new Promise(resolve => setImmediate(resolve))
 })
 
 test('store build limits installation checks to production and preserves packaged assets', () => {
@@ -246,6 +263,7 @@ test('the popup preserves pause and saved sites across audio and access changes'
   let requests = 0, approved = false
   let changed, saved
   const controls = {}
+  const pending = {}
   globalThis.document = {
     documentElement: { dataset: {} },
     getElementById(id) {
@@ -257,18 +275,26 @@ test('the popup preserves pause and saved sites across audio and access changes'
     tabs: { query: async () => [{ url: site }] },
     commands: { getAll: async () => [] },
     permissions: {
+      request({ origins }) {
+        requests++
+        assert.deepEqual(origins, requests === 1 ? [site + '/*'] : all)
+        assert.equal(Object.values(pending)[0].site, requests === 1 ? site : null)
+        return Promise.resolve(approved)
+      },
       remove: async ({ origins }) => assert.deepEqual(origins, all),
     },
     runtime: {
       sendMessage: async (request) => {
         assert.deepEqual(request, { type: 'grant-access', site: null })
-        requests++
-        if (!approved) return { error: 'Site access was declined.' }
+        assert.equal(approved, true)
         saved.everywhere = true
         return { settings: structuredClone(saved) }
       },
     },
-    storage: { local: {
+    storage: { session: {
+      set: async data => Object.assign(pending, data),
+      remove: async key => { delete pending[key] },
+    }, local: {
       get: async () => ({ settings: structuredClone(saved ?? defaults) }),
       set: async ({ settings }) => { saved = structuredClone(settings) },
       onChanged: { addListener(fn) { changed = fn } },
@@ -290,9 +316,14 @@ test('the popup preserves pause and saved sites across audio and access changes'
   assert.equal(saved.volume, 0.8)
   changed({ settings: { newValue: { ...saved, paused: false } } })
   assert.equal(controls.power.checked, true)
+  const add = controls.add.onclick()
+  assert.equal(requests, 1)
+  await add
+  assert.deepEqual(pending, {})
+  assert.deepEqual(saved.sites, [])
   controls.mode.value = 'all'
   const denied = controls.mode.onchange()
-  assert.equal(requests, 1, 'request starts synchronously on selection')
+  assert.equal(requests, 2, 'request starts synchronously on selection')
   await denied
   assert.equal(saved.everywhere, false)
   assert.equal(controls.mode.value, 'some')
@@ -310,5 +341,6 @@ test('the popup preserves pause and saved sites across audio and access changes'
     assert.equal(saved.everywhere, false)
     assert.equal(controls.sites.hidden, false)
   }
-  assert.equal(requests, 3)
+  assert.equal(requests, 4)
+  assert.deepEqual(pending, {})
 })

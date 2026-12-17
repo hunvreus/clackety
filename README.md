@@ -158,7 +158,7 @@ Relative URLs resolve against the page. Remote files require CORS access.
 For development, run `pnpm build:extension` after setup and load `extension/dist/`. Reload the extension after rebuilding. When upgrading from 0.2.0 or earlier, refresh previously open websites once to clear old sound listeners.
 
 Choose **Some sites** and click **Add this site** on each site you want to hear.
-Choose **Allow** in Chrome’s permission prompt. The site is saved even if the popup closes.
+Choose **Allow** in Chrome’s permission prompt. The popup requests access directly, and the background worker saves the approved site even if the popup closes.
 Use the trash button to remove a site. Choose **All sites** to play everywhere Chrome allows. Approve Chrome’s permission prompt if it appears. Your saved sites remain available when you switch back.
 When switching back, click **Restore site access** if Chrome needs access again.
 The toolbar key is orange when sounds are enabled on the current site and gray when paused or inactive.

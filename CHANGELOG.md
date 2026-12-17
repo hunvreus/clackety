@@ -23,6 +23,12 @@
 - The demo requests audio resume when a frozen page returns.
 - The extension saves a site even when Chrome's permission prompt closes the popup.
 
+## [Chrome extension 0.2.4](https://github.com/hunvreus/clackety/releases/tag/extension-v0.2.4) - 2026-12-17
+
+### Changed
+
+- The popup requests site permissions directly so Chrome can identify its parent window. The worker saves approved access if the popup closes.
+
 ## [Chrome extension 0.2.3](https://github.com/hunvreus/clackety/releases/tag/extension-v0.2.3) - 2026-12-17
 
 ### Fixed

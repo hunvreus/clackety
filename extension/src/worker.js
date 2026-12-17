@@ -1,18 +1,24 @@
 import { updateToolbar } from './toolbar.js'
 import { all, preferences, patterns, siteFor } from './rules.js'
 
-// The browser's permission prompt can dismiss the popup. Keep both the
-// request and the settings write here, independent of the message channel.
-async function grantAccess(site) {
+// The popup and onAdded can both report the same approval.
+let grants = Promise.resolve()
+function grantAccess(site) {
+  const result = grants.then(() => saveGrant(site))
+  grants = result.catch(() => {})
+  return result
+}
+
+async function saveGrant(site) {
   if (site !== null && (typeof site !== 'string' || !site || siteFor(site) !== site))
     throw new Error('Invalid site.')
   const origins = site === null ? all : [site + '/*']
-  // Request synchronously while the popup's user activation is still available.
-  if (!(await chrome.permissions.request({ origins }))) throw new Error('Site access was declined.')
+  if (!(await chrome.permissions.contains({ origins }))) return
 
   const settings = preferences((await chrome.storage.local.get('settings')).settings)
+  if (site === null ? settings.everywhere : settings.sites.includes(site)) return settings
   if (site === null) settings.everywhere = true
-  else if (!settings.sites.includes(site)) settings.sites = [...settings.sites, site]
+  else settings.sites.push(site)
   await chrome.storage.local.set({ settings })
   return settings
 }
@@ -20,7 +26,7 @@ async function grantAccess(site) {
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
   if (sender.url !== chrome.runtime.getURL('popup.html') || message?.type !== 'grant-access') return
   grantAccess(message.site).then(
-    (settings) => reply({ settings }),
+    (settings) => reply(settings ? { settings } : { error: 'Site access was declined.' }),
     (error) => reply({ error: error.message }),
   )
   return true
@@ -61,7 +67,23 @@ chrome.tabs.onUpdated.addListener((tabId, change, tab) => {
 })
 chrome.runtime.onInstalled.addListener(refresh)
 chrome.runtime.onStartup.addListener(refresh)
-chrome.permissions.onAdded.addListener(refresh)
+// Recover only explicit popup choices, including across worker restarts.
+chrome.permissions.onAdded.addListener(async ({ origins = [] }) => {
+  refresh()
+  const requests = await chrome.storage.session.get(null)
+  for (const [key, request] of Object.entries(requests)) {
+    if (!key.startsWith('grant:')) continue
+    const { site, time } = request
+    if (Date.now() - time > 5 * 60_000) {
+      await chrome.storage.session.remove(key)
+      continue
+    }
+    const requested = site === null ? all : [site + '/*']
+    if (!requested.some(origin => origins.includes(origin))) continue
+    // Keep partial grants pending until both HTTP and HTTPS are available.
+    if (await grantAccess(site)) await chrome.storage.session.remove(key)
+  }
+})
 chrome.permissions.onRemoved.addListener(refresh)
 chrome.storage.local.onChanged.addListener(({ settings }) => {
   if (!settings) return
