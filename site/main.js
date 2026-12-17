@@ -65,7 +65,7 @@ try {
   // Use the markup defaults when storage is unavailable or invalid.
 }
 
-const sound = clackety({ switch: current })
+const sound = clackety({ switch: current, autoResume: true })
 function applyMix() {
   percent.textContent = volume.value + '%'
   volume.style.setProperty('--level', volume.valueAsNumber / Number(volume.max) * 100 + '%')
@@ -256,6 +256,7 @@ document.addEventListener('visibilitychange', () => {
 })
 document.addEventListener('resume', wakeAudio)
 window.addEventListener('focus', wakeAudio)
+window.addEventListener('pointerdown', wakeAudio, { capture: true })
 window.addEventListener('pageshow', (event) => {
   if (event.persisted) wakeAudio()
 })

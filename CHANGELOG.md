@@ -24,17 +24,30 @@
 - The demo requests audio resume when a frozen page returns.
 - The extension saves a site even when Chrome's permission prompt closes the popup.
 
-## [Chrome extension 0.2.5](https://github.com/hunvreus/clackety/releases/tag/extension-v0.2.5) - 2026-12-17
+## [Chrome extension 0.2.6](https://github.com/hunvreus/clackety/releases/tag/extension-v0.2.6) - 2026-12-17
 
-### Added
+### Changed
 
-- Boost typing and preview sounds to 200% volume. Existing volume preferences and the 55% default stay unchanged.
+- All 23 sound packs now use lossless recordings with separate press and release sounds and softer cutoffs.
+- Matched mono and stereo levels for built-in packs. Brief tab and editor switches reuse the audio graph for five seconds.
 
 ## [0.2.3](https://github.com/hunvreus/clackety/tree/v0.2.3) - 2026-12-17
 
 ### Added
 
 - Both `volume` and `setVolume()` accept gain up to 2. Values above 1 soften loud peaks.
+- Added opt-in `autoResume` for unexpected audio interruptions.
+
+### Changed
+
+- Rebuilt all 23 packs from the original WAVs as lossless FLAC, preserving native sample rates and channels. Built-ins now require FLAC decoding in Web Audio.
+- Matched mono and stereo levels for built-in packs using equal-power panning.
+
+## [Chrome extension 0.2.5](https://github.com/hunvreus/clackety/releases/tag/extension-v0.2.5) - 2026-12-17
+
+### Added
+
+- Boost typing and preview sounds to 200% volume. Existing volume preferences and the 55% default stay unchanged.
 
 ## [Chrome extension 0.2.4](https://github.com/hunvreus/clackety/releases/tag/extension-v0.2.4) - 2026-12-17
 

@@ -1,6 +1,6 @@
 # Sound credits
 
-Clackety uses recordings from [Thock Soundpacks](https://github.com/kamillobinski/thock-soundpacks). The source archives in `packs/` identify the recordings in each `config.json`. The build converts audio to mono, splits combined Mechvibes keystrokes into presses and releases, trims and fades clips, and encodes one MP3 per pack.
+Clackety uses recordings from [Thock Soundpacks](https://github.com/kamillobinski/thock-soundpacks). The source archives in `packs/` identify the recordings in each `config.json`. The build splits combined Mechvibes keystrokes into presses and releases, trims lead-ins, fades clip edges and encodes each pack as lossless FLAC at its original sample rate and channel count.
 
 | Source | Packs |
 | --- | --- |

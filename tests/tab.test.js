@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { attach } from '../extension/dist/page.js'
 
-test('the packaged extension keeps audio across tab switches and frees it on site removal', async () => {
+test('the packaged extension keeps audio across tab switches and frees it on site removal', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
   const input = { localName: 'textarea' }
   const settings = { sites: ['https://example.org'], voice: 'cherry-mx-black-abs' }
   let change
@@ -36,6 +37,12 @@ test('the packaged extension keeps audio across tab switches and frees it on sit
   hide(false)
   await decoded.promise
   hide(true)
+  t.mock.timers.tick(500)
+  hide(false)
+  t.mock.timers.tick(5000)
+  assert.equal(counts.suspended, 0)
+  hide(true)
+  t.mock.timers.tick(5000)
   document.activeElement = { localName: 'input', type: 'password' }
   hide(false)
   assert.equal(counts.resumed, 1)

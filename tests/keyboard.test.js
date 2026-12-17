@@ -34,7 +34,6 @@ beforeEach(() => {
     }
     decodeAudioData(bytes) {
       decodes++
-      if (new Uint8Array(bytes)[0] === 255) return 'MP3'
       return new TextDecoder().decode(bytes.slice(0, 4))
     }
   }
@@ -56,7 +55,7 @@ test('all bundled switches decode once each and play separate releases', async (
   }
   assert.equal(decodes, 23)
   assert.equal(switches.length, 23)
-  assert.deepEqual(played, Array(46).fill('MP3'))
+  assert.deepEqual(played, Array(46).fill('fLaC'))
   assert.equal(keyboard.enabled, false)
   await keyboard.destroy()
 })
@@ -201,7 +200,7 @@ test('a held key releases through the original pack and reuses gain nodes', asyn
   key('KeyA', 'keyup')
   key('KeyA')
   key('KeyA', 'keyup')
-  assert.deepEqual(played, ['tick', 'tock', 'MP3', 'MP3'])
+  assert.deepEqual(played, ['tick', 'tock', 'fLaC', 'fLaC'])
   assert.equal(gains.length, 2)
   await keyboard.destroy()
 })
@@ -223,7 +222,7 @@ test('failed built-in decodes can be retried', async () => {
   await assert.rejects(keyboard.preload(), /decode failed/)
   AudioContext.prototype.decodeAudioData = decode
   await keyboard.play()
-  assert.deepEqual(played, ['MP3'])
+  assert.deepEqual(played, ['fLaC'])
   await keyboard.destroy()
 })
 
@@ -356,7 +355,63 @@ test('a fast tab return wakes a late suspension and drops pending plays', async 
   assert.equal(context.state, 'running')
   assert.deepEqual(played, [])
   await keyboard.play('KeyA')
-  assert.deepEqual(played, ['MP3'])
+  assert.deepEqual(played, ['fLaC'])
   assert.equal(decodes, 1)
+  await keyboard.destroy()
+})
+
+test('automatic device recovery is opt-in and respects explicit suspension', async () => {
+  let ctx
+  globalThis.AudioContext = class extends AudioContext {
+    constructor() { super(); ctx = this }
+    async suspend() { this.state = 'suspended' }
+  }
+  const manual = clackety({ switch: custom })
+  await manual.preload()
+  assert.equal(ctx.onstatechange, undefined)
+  await manual.destroy()
+
+  const keyboard = clackety({ switch: custom, autoResume: true })
+  await keyboard.play('KeyA')
+  ctx.state = 'interrupted'
+  ctx.onstatechange()
+  assert.equal(ctx.state, 'running')
+  assert.equal(decodes, 4)
+  assert.deepEqual(played, ['tick'])
+  keyboard.suspend()
+  ctx.onstatechange()
+  assert.equal(ctx.state, 'suspended')
+  await keyboard.destroy()
+  assert.equal(ctx.onstatechange, null)
+})
+
+test('bundled stereo clips keep equal power and center both channels in mono', async () => {
+  const nodes = []
+  globalThis.AudioContext = class extends AudioContext {
+    createGain() {
+      const gain = super.createGain()
+      nodes.push(gain)
+      return gain
+    }
+    createChannelSplitter() { return node }
+    createChannelMerger() { return node }
+    decodeAudioData() { return { numberOfChannels: 2 } }
+  }
+  const keyboard = clackety({ switch: 'cherry-mx-black-abs', stereo: 0.6 })
+  await keyboard.play('KeyA')
+  const [left, right, mix] = nodes.slice(2)
+  const power = () => left.gain.value ** 2 + right.gain.value ** 2
+  assert.ok(left.gain.value > right.gain.value)
+  assert.equal(mix.channelCount, 2)
+  assert.ok(Math.abs(power() - 1) < 1e-6)
+  keyboard.setStereo(0)
+  assert.equal(mix.channelCountMode, 'explicit')
+  assert.equal(mix.channelCount, 1)
+  assert.ok(Math.abs(left.gain.value - right.gain.value) < 1e-6)
+  assert.ok(Math.abs(power() - 1) < 1e-6)
+  keyboard.setStereo(0.6)
+  await keyboard.play('KeyA')
+  assert.equal(nodes.length, 5)
+  assert.equal(mix.channelCount, 2)
   await keyboard.destroy()
 })

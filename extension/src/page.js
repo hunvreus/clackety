@@ -16,7 +16,7 @@ export async function attach() {
       sound = undefined
       return
     }
-    sound ??= clackety({ switch: next })
+    sound ??= clackety({ switch: next, autoResume: true })
     applyAudio(sound, settings)
     sound.setSwitch(next).catch(() => {
       if (voice === next) voice = undefined
@@ -33,10 +33,13 @@ export async function attach() {
     }
     if (editable(el) && !document.hidden) return selected(settings, site)
   }
+  let pause
   function reset(el = document.activeElement) {
+    clearTimeout(pause)
     held.clear()
     if (chrome.runtime?.id && selected(settings, site) && (document.hidden || !editable(el))) {
-      sound?.suspend()
+      // A toolbar click or a short tab switch needn't rebuild a warm audio graph.
+      if (sound) pause = setTimeout(() => sound?.suspend(), 5000)
       return
     }
     prepare(choose(el))
@@ -51,7 +54,20 @@ export async function attach() {
   })
   reset()
   document.addEventListener('visibilitychange', () => reset(), { signal })
+  document.addEventListener('resume', () => reset(), { signal })
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) reset()
+  }, { signal })
   window.addEventListener('focus', () => reset(), { signal })
+  window.addEventListener('pointerdown', event => {
+    const el = event.composedPath()[0]
+    const next = event.isTrusted && choose(el)
+    if (next) {
+      clearTimeout(pause)
+      prepare(next)
+      sound.resume()
+    }
+  }, { capture: true, signal })
   window.addEventListener('blur', () => held.clear(), { signal })
   window.addEventListener(
     'focusin',
@@ -75,7 +91,9 @@ export async function attach() {
       if (!el) return
       const next = choose(el)
       if (!next) return
+      clearTimeout(pause)
       prepare(next)
+      sound.resume()
       held.add(event.code)
       void sound.play(event.code).catch(() => held.clear())
     },

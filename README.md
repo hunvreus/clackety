@@ -41,6 +41,7 @@ a keyboard are safe during server rendering. Audio and event methods require a b
 
 | Option | Default | Purpose |
 | --- | --- | --- |
+| autoResume | false | Attempt to wake the audio device after an unexpected interruption |
 | target | document | An HTMLElement, Window or Document to listen on |
 | switch | novelkeys-cream | Built-in switch name or custom SoundPack |
 | volume | 0.5 | Master gain from 0 to 2. Values above 1 boost the sound and soften loud peaks |
@@ -101,12 +102,12 @@ Clackety includes 23 sound packs.
 - `topre`
 - `type-joy`
 
-All 23 built-in packs play separate press and release sounds. The build splits the combined recordings for Cherry MX, Everglide and Topre Purple Hybrid PBT before MP3 encoding. Quirky Quack layers a duck call over mechanical keystrokes.
+All 23 built-in packs play separate press and release sounds. The build splits the combined recordings for Cherry MX, Everglide and Topre Purple Hybrid PBT before lossless encoding. Quirky Quack layers a duck call over mechanical keystrokes.
 
-Each built-in switch loads as one dynamic import containing a mono 96 kbps MP3. Use an ESM
+Each built-in switch loads as one dynamic import containing a lossless FLAC at the original WAV sample rate and channel count. Use an ESM
 bundler with code splitting to load only the selected pack. All packs are
 included in the npm archive. No audio CDN or asset copy step is required.
-Built-ins need MP3 decoding through Web Audio. They make no extra fetches for
+Built-ins need FLAC decoding through Web Audio. They make no extra fetches for
 individual clips. Custom URL packs still use fetch.
 
 For fast first input, call `keyboard.preload()` when the editor opens, then
@@ -115,10 +116,18 @@ built-in switches. A key held across a switch change keeps its original release
 sound. Custom recordings retain their original timing.
 
 Use `keyboard.setStereo(width)` to change stereo width from 0 to 1 during playback.
+Built-in packs use equal-power panning. At zero width both ears receive the same signal.
+Stereo recordings keep their left and right channels when stereo is enabled.
 
 ### Optional tab handling
 
-The library leaves audio suspension to your app. Starting with 0.2.2,
+The library leaves audio suspension to your app. Set `autoResume: true` to try to
+recover from unexpected audio context interruptions. This respects explicit
+`suspend()` calls. It cannot prevent hardware sleep or bypass browser autoplay rules.
+The demo and extension opt in. The extension waits five seconds before suspending
+when the editor loses focus or its tab is hidden.
+
+Starting with 0.2.2,
 `suspend()` pauses an existing context, drops pending notes and keeps decoded
 sounds ready. Both manual and automatic playback stay silent until `resume()`.
 Neither method creates a context. After preloading, you can use them together.
@@ -175,12 +184,12 @@ and never saves or sends typed text or keystrokes.
 
 ## Development
 
-Use Node 22.12+, pnpm 10 and FFmpeg with libmp3lame (`brew install ffmpeg`
+Use Node 22.12+, pnpm 10 and FFmpeg with FLAC support (`brew install ffmpeg`
 on macOS). Only contributors rebuilding or testing the library need FFmpeg.
 Run `pnpm install`, then `pnpm demo` for the
 local switch tester. Run `pnpm typecheck` and `pnpm test` before packaging.
 The build trims each original WAV near its attack, adds a short edge fade
-and separates unique clips by 6 ms before encoding each switch. Tests decode all
+and separates unique clips by 2 ms before encoding each switch. Tests decode all
 clips and check boundaries and attack timing. The compiler writes ESM and
 declarations to dist. Run `npm pack --dry-run` to review the release files.
 

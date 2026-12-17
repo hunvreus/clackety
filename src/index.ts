@@ -6,6 +6,8 @@ export type { Phase, SoundPack, Switch, SwitchName } from './audio.js'
 
 export interface Options {
   target?: HTMLElement | Document | Window
+  /** Try to resume unexpected device interruptions while active. Default false. */
+  autoResume?: boolean
   switch?: Switch
   /** Master volume, 0–2. Values above 1 boost with soft clipping. Default 0.5. */
   volume?: number
@@ -101,6 +103,7 @@ export function clackety(options: Options = {}): Keyboard {
     if (!context) {
       context = new AudioContext({ latencyHint: 'interactive' })
       connect(context)
+      if (options.autoResume) context.onstatechange = unlock
     }
     return context
   }
@@ -147,7 +150,7 @@ export function clackety(options: Options = {}): Keyboard {
       if (!code || repeat || isComposing || pressed.has(code) || resuming.has(code)) return
       if (context?.state === 'running') {
         press(code)
-      } else if (context?.state === 'suspended') {
+      } else if (context && context.state !== 'closed') {
         const request = context.resume()
         resuming.set(code, request)
         void request.then(() => {
@@ -242,7 +245,7 @@ export function clackety(options: Options = {}): Keyboard {
       }
       const ready = preload()
       const request = pending
-      await Promise.all([ready, ctx.state === 'suspended' && ctx.resume()])
+      await Promise.all([ready, ctx.state !== 'running' && ctx.state !== 'closed' && ctx.resume()])
       if (current === player && request === pending && pack && ctx.state === 'running') {
         current.play(pack, code, phase)
       }
@@ -255,6 +258,7 @@ export function clackety(options: Options = {}): Keyboard {
       active = undefined
       pack = undefined
       disconnect()
+      if (context) context.onstatechange = null
       await context?.close()
       context = undefined
     },

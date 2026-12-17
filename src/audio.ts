@@ -8,7 +8,7 @@ type Samples<T> = { down: readonly T[]; up?: readonly T[] }
 export type SoundPack = { default: Samples<string> } & Record<string, Samples<string>>
 export type Switch = SwitchName | SoundPack
 type Range = [start: number, length: number]
-export type Sprite = { data: string; keys: Record<string, Samples<Range>> }
+export type Sprite = { sampleRate: number; data: string; keys: Record<string, Samples<Range>> }
 type Clip = { buffer: AudioBuffer; offset: number; duration?: number }
 export type Decoded = Map<string, Samples<Clip>>
 
@@ -23,13 +23,12 @@ function decodeBase64(data: string): ArrayBuffer {
 
 async function builtin(context: AudioContext, name: SwitchName): Promise<Decoded> {
   if (!Object.hasOwn(catalog, name)) throw new RangeError('Unknown keyboard switch: ' + name)
-  const { data, keys } = (await catalog[name]()).default
+  const { sampleRate, data, keys } = (await catalog[name]()).default
   const buffer = await context.decodeAudioData(decodeBase64(data))
 
-  // Untagged LAME frames have 576 encoder + 529 decoder delay samples.
-  // Store seconds so resampling to the output device doesn't change boundaries.
+  // Ranges are source frames. Web Audio resamples them to the output device.
   function clip([start, length]: Range): Clip {
-    return { buffer, offset: (start + 1105) / 44100, duration: length / 44100 }
+    return { buffer, offset: start / sampleRate, duration: length / sampleRate }
   }
   const pack: Decoded = new Map()
   for (const [key, samples] of Object.entries(keys)) {
@@ -92,6 +91,40 @@ for (const row of rows) {
   })
 }
 
+// Balance stereo recordings without mixing one side into the other.
+// StereoPannerNode crossfeeds stereo inputs, boosting correlated channels.
+function balance(destination: GainNode) {
+  const ctx = destination.context
+  const input = ctx.createChannelSplitter(2)
+  const left = ctx.createGain()
+  const right = ctx.createGain()
+  const merge = ctx.createChannelMerger(2)
+  const mix = ctx.createGain()
+  mix.channelCountMode = 'explicit'
+  input.connect(left, 0)
+  input.connect(right, 1)
+  left.connect(merge, 0, 0)
+  right.connect(merge, 0, 1)
+  merge.connect(mix)
+  mix.connect(destination)
+  return {
+    input,
+    set(pan: number, stereo: number) {
+      mix.channelCount = stereo ? 2 : 1
+      const angle = (pan + 1) * Math.PI / 4
+      left.gain.value = Math.cos(angle)
+      right.gain.value = Math.sin(angle)
+    },
+  }
+}
+
+function panRoute(destination: GainNode, stereoRecording: boolean) {
+  if (stereoRecording) return balance(destination)
+  const input = destination.context.createStereoPanner()
+  input.connect(destination)
+  return { input, set(pan: number) { input.pan.value = pan } }
+}
+
 export function createPlayer(output: GainNode, pitch: number, stereo: number) {
   const context = output.context
   const release = context.createGain()
@@ -100,13 +133,16 @@ export function createPlayer(output: GainNode, pitch: number, stereo: number) {
 
   // The keyboard has a small fixed set of pan positions. Reuse the routing
   // across overlapping notes, keeping the quieter releases on their own bus.
-  const routes = {down: new Map<number, StereoPannerNode>(), up: new Map<number, StereoPannerNode>()}
+  type Route = ReturnType<typeof panRoute>
+  const buses = () => ({ down: new Map<number, Route>(), up: new Map<number, Route>() })
+  const mono = buses()
+  const stereoClips = buses()
   function setStereo(width: number) {
     if (width === stereo) return
     stereo = width
     // Update ringing notes too, even if there are no more keystrokes.
-    for (const bus of [routes.down, routes.up]) {
-      for (const [position, panner] of bus) panner.pan.value = stereo ? position * stereo : 0
+    for (const bus of [mono.down, mono.up, stereoClips.down, stereoClips.up]) {
+      for (const [position, route] of bus) route.set(stereo ? position * stereo : 0, stereo)
     }
   }
 
@@ -120,16 +156,19 @@ export function createPlayer(output: GainNode, pitch: number, stereo: number) {
     source.buffer = clip.buffer
     source.playbackRate.value = 1 + (Math.random() * 2 - 1) * pitch
     const destination = phase === 'down' ? output : release
-    const position = stereo && positions.get(key)
-    if (position) {
-      let panner = routes[phase].get(position)
-      if (!panner) {
-        panner = context.createStereoPanner()
-        panner.pan.value = position * stereo
-        panner.connect(destination)
-        routes[phase].set(position, panner)
+    // Route bundled clips through the same equal-power pan law even in mono.
+    const bundled = clip.duration !== undefined
+    const position = positions.get(key) ?? 0
+    if (bundled || (stereo && position)) {
+      const stereoRecording = bundled && clip.buffer.numberOfChannels === 2
+      const bus = (stereoRecording ? stereoClips : mono)[phase]
+      let route = bus.get(position)
+      if (!route) {
+        route = panRoute(destination, stereoRecording)
+        route.set(position * stereo, stereo)
+        bus.set(position, route)
       }
-      source.connect(panner)
+      source.connect(route.input)
     } else {
       source.connect(destination)
     }

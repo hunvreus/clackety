@@ -5,7 +5,6 @@ import { unzipSync } from 'fflate'
 
 process.chdir(fileURLToPath(new URL('../', import.meta.url)))
 
-const rate = 44100
 const loaders = []
 const aliases = {
   default: 'default',
@@ -42,11 +41,16 @@ function keyCode(key) {
   return aliases[key] ?? key[0].toUpperCase() + key.slice(1)
 }
 
-function mono(wav, sampleRate) {
-  const channels = wav.readUInt16LE(22)
-  const data = wav.indexOf('data', 36)
+function pcm(wav, sampleRate, channels) {
+  let data = 12
+  while (data + 8 <= wav.length && wav.toString('ascii', data, data + 4) !== 'data') {
+    const size = wav.readUInt32LE(data + 4)
+    data += 8 + size + (size & 1)
+  }
   if (
-    data < 0 ||
+    data + 8 > wav.length ||
+    data + 8 + wav.readUInt32LE(data + 4) > wav.length ||
+    wav.readUInt16LE(22) !== channels ||
     wav.readUInt16LE(20) !== 1 ||
     ![1, 2].includes(channels) ||
     wav.readUInt32LE(24) !== sampleRate ||
@@ -54,15 +58,19 @@ function mono(wav, sampleRate) {
   ) {
     throw new Error('Expected PCM16 and a consistent sample rate within a pack')
   }
-  const samples = new Int16Array(
+  return new Int16Array(
     wav.buffer,
     wav.byteOffset + data + 8,
     wav.readUInt32LE(data + 4) / 2,
   )
+}
+
+// Use a mono guide only to find cuts. Keep every original channel in the pack.
+function guide(samples, channels) {
   if (channels === 1) return samples
-  const left = samples.subarray(0, samples.length / 2)
-  for (let i = 0; i < left.length; i++) left[i] = (samples[i * 2] + samples[i * 2 + 1]) / 2
-  return left
+  const mix = new Int16Array(samples.length / 2)
+  for (let i = 0; i < mix.length; i++) mix[i] = (samples[i * 2] + samples[i * 2 + 1]) / 2
+  return mix
 }
 
 // Mechvibes files contain both impacts. Locate the return strike after
@@ -90,28 +98,25 @@ function splitStroke(samples, sampleRate) {
     }
   }
   if (!cut || strike >= samples.length) throw new Error('Missing return strike')
-  const down = samples.subarray(0, cut)
-  // Keep the lead-in to the return short, even on noisy recordings.
-  const up = samples.subarray(Math.max(cut, strike - Math.round(10 * ms)))
-  // Taper the room tone at the cut before trimming each attack.
-  const fade = Math.round(4 * ms)
-  for (let i = 0; i < fade; i++) {
-    down[down.length - 1 - i] *= i / fade
-    up[i] *= i / fade
-  }
-  return { down, up }
+  return { cut, release: Math.max(cut, strike - Math.round(10 * ms)) }
 }
 
-function trim(samples) {
+function trim(raw, channels, sampleRate, split) {
+  const samples = guide(raw, channels)
   const peak = samples.reduce((max, value) => Math.max(max, Math.abs(value)), 0)
   if (!peak) throw new Error('Silent sample')
-  const attack = samples.findIndex((value) => Math.abs(value) >= peak * 0.08)
-  // Keep 5 ms of room after the last audible tail before fading.
-  const tail = samples.findLastIndex((value) => Math.abs(value) >= peak * 0.004)
-  const clip = samples.subarray(Math.max(0, attack - 28), tail + 240)
-  for (let i = 0; i < 24; i++) {
-    clip[i] *= i / 24
-    clip[clip.length - 1 - i] *= i / 24
+  const attack = samples.findIndex(value => Math.abs(value) >= peak * 0.08)
+  const start = Math.max(0, attack - Math.round(sampleRate * 0.00065))
+  // Preserve the recorded decay. Only taper the edges, never the main impact.
+  const clip = raw.subarray(start * channels)
+  const frames = clip.length / channels
+  const fadeIn = Math.min(attack - start, Math.round(sampleRate * 0.0005))
+  const fadeOut = Math.min(frames - (attack - start) - 1, Math.round(sampleRate * (split ? 0.008 : 0.002)))
+  for (let i = 0; i < Math.max(fadeIn, fadeOut); i++) {
+    for (let c = 0; c < channels; c++) {
+      if (i < fadeIn) clip[i * channels + c] *= i / fadeIn
+      if (i < fadeOut) clip[(frames - i - 1) * channels + c] *= (1 - Math.cos(Math.PI * i / fadeOut)) / 2
+    }
   }
   return Buffer.from(clip.buffer, clip.byteOffset, clip.byteLength)
 }
@@ -131,22 +136,21 @@ for (const file of readdirSync('packs')
       : license.type === 'MIT' && ['tplai', 'mechvibes', 'webdevcody'].includes(metadata.author)
   if (!approved) throw new Error('Review license and update NOTICE.md for ' + id)
 
-  const sampleRate = Buffer.from(files[sounds.default.down[0]]).readUInt32LE(24)
-  const guard = Buffer.alloc(2 * Math.round(sampleRate * 0.006))
+  const header = Buffer.from(files[sounds.default.down[0]])
+  const sampleRate = header.readUInt32LE(24)
+  const channels = header.readUInt16LE(22)
+  const frameSize = channels * 2
+  const guard = Buffer.alloc(frameSize * Math.round(sampleRate * 0.002))
   const chunks = []
   let frames = 0
-  // Resample the entire sprite once. Round absolute boundaries to avoid cumulative drift.
-  const position = () => Math.round((frames * rate) / sampleRate)
   // Fallback keys frequently reference recordings already assigned to a letter.
   const ranges = new Map()
-  function append(samples) {
+  function append(samples, split = false) {
     if (ranges.has(samples)) return ranges.get(samples)
-    const clip = trim(samples)
-    const start = position()
-    frames += clip.length / 2
-    const range = [start, position() - start]
+    const clip = trim(samples, channels, sampleRate, split)
+    const range = [frames, clip.length / frameSize]
     chunks.push(clip, guard)
-    frames += guard.length / 2
+    frames += (clip.length + guard.length) / frameSize
     ranges.set(samples, range)
     return range
   }
@@ -155,12 +159,20 @@ for (const file of readdirSync('packs')
   const recordings = new Map()
   function recording(path) {
     if (!recordings.has(path)) {
-      let samples = mono(Buffer.from(files[path]), sampleRate)
+      let samples = pcm(Buffer.from(files[path]), sampleRate, channels)
       // Red PBT F6 has three strokes. The first ends before 300 ms.
       if (id === 'cherry-mx-red-pbt' && path === '64.wav') {
-        samples = samples.subarray(0, Math.round(sampleRate * 0.3))
+        samples = samples.subarray(0, Math.round(sampleRate * 0.3) * channels)
       }
-      recordings.set(path, combined ? splitStroke(samples, sampleRate) : { down: samples, up: samples })
+      if (combined) {
+        const { cut, release } = splitStroke(guide(samples, channels), sampleRate)
+        recordings.set(path, {
+          down: samples.subarray(0, cut * channels),
+          up: samples.subarray(release * channels),
+        })
+      } else {
+        recordings.set(path, { down: samples, up: samples })
+      }
     }
     return recordings.get(path)
   }
@@ -170,7 +182,7 @@ for (const file of readdirSync('packs')
     const releases = combined ? down : up
     if (!down.length || !releases.length) throw new Error('Missing samples in ' + id)
     keys[keyCode(key)] = {
-      down: down.map(path => append(recording(path).down)),
+      down: down.map(path => append(recording(path).down, combined)),
       up: releases.map(path => append(recording(path).up)),
     }
   }
@@ -184,27 +196,16 @@ for (const file of readdirSync('packs')
       's16le',
       '-ar',
       String(sampleRate),
-      '-ac',
-      '1',
-      '-i',
-      '-',
-      '-ar',
-      String(rate),
-      '-c:a',
-      'libmp3lame',
-      '-b:a',
-      '96k',
-      '-write_xing',
-      '0',
-      '-id3v2_version',
-      '0',
-      '-f',
-      'mp3',
+      '-ac', String(channels),
+      '-i', '-',
+      '-bitexact',
+      '-metadata_header_padding', '0',
+      '-f', 'flac',
       '-',
     ],
-    { input: Buffer.concat(chunks) },
+    { input: Buffer.concat(chunks), maxBuffer: 16 * 1024 * 1024 },
   )
-  const sprite = { data: bytes.toString('base64'), keys }
+  const sprite = { sampleRate, data: bytes.toString('base64'), keys }
   writeFileSync(
     'src/generated/' + id + '.ts',
     "import type { Sprite } from '../audio.js'\nconst pack: Sprite = " +
