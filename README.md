@@ -43,7 +43,7 @@ a keyboard are safe during server rendering. Audio and event methods require a b
 | --- | --- | --- |
 | target | document | An HTMLElement, Window or Document to listen on |
 | switch | novelkeys-cream | Built-in switch name or custom SoundPack |
-| volume | 0.5 | Master gain from 0 to 1 |
+| volume | 0.5 | Master gain from 0 to 2. Values above 1 boost the sound and soften loud peaks |
 | pitch | 0.01 | Random playback rate variation from 0 to 1, with 0.01 giving ±1% |
 | stereo | 0 | Left/right spread from 0 to 1 using approximate QWERTY positions |
 
@@ -164,7 +164,7 @@ When switching back, click **Restore site access** if Chrome needs access again.
 The toolbar key is orange when sounds are enabled on the current site and gray when paused or inactive.
 Use the on/off switch or **Alt+Shift+K** (**Option+Shift+K** on Mac) to pause or resume typing sounds. The switch updates even when the popup is open. Check `chrome://extensions/shortcuts` to change the shortcut or assign it if Chrome left it blank.
 
-Choose a keyboard and press **Play** to preview it. **Volume** runs from 0% to 100% and starts at 55%. Uncheck **Stereo** to center every key. Both settings apply to previews and typing across enabled sites without reloading.
+Choose a keyboard and press **Play** to preview it. **Volume** runs from 0% to 200% and starts at 55%. Above 100%, Clackety boosts quieter sounds by up to 6 dB and softens loud peaks. Uncheck **Stereo** to center every key. Both settings apply to previews and typing across enabled sites without reloading.
 
 One keyboard applies across documents and sites. Sites match by protocol and
 hostname. Earlier field-only picks require adding the site explicitly.

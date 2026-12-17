@@ -58,7 +58,7 @@ document.addEventListener('focusin', dismissVolume)
 
 try {
   const saved = JSON.parse(localStorage.getItem('clackety-audio'))
-  if (Number.isInteger(saved?.volume) && saved.volume >= 0 && saved.volume <= 100)
+  if (Number.isInteger(saved?.volume) && saved.volume >= 0 && saved.volume <= Number(volume.max))
     volume.value = saved.volume
   if (typeof saved?.stereo === 'boolean') stereo.checked = saved.stereo
 } catch {
@@ -68,7 +68,7 @@ try {
 const sound = clackety({ switch: current })
 function applyMix() {
   percent.textContent = volume.value + '%'
-  volume.style.setProperty('--level', percent.textContent)
+  volume.style.setProperty('--level', volume.valueAsNumber / Number(volume.max) * 100 + '%')
   volume.setAttribute('aria-valuetext', percent.textContent)
   speaker.classList.toggle('muted', volume.valueAsNumber === 0)
   speaker.setAttribute('aria-label', 'Volume ' + percent.textContent + (stereo.checked ? ', stereo' : ', mono'))

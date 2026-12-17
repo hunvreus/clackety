@@ -4,6 +4,7 @@
 
 ### Added
 
+- The web demo now supports up to 200% volume.
 - The web demo has an orange Play button, a speaker button with the same volume slider and Stereo checkbox as the extension. Both audio settings persist locally. The sound panel fades and scales from the speaker button unless reduced motion is enabled.
 - Chrome extension 0.1.0 with 23 local sound packs, per-site permissions, a pause shortcut and an active-site toolbar indicator.
 - Public privacy policy, extension installation guide and automatic installation detection for configured Chrome Web Store listings.
@@ -22,6 +23,18 @@
 
 - The demo requests audio resume when a frozen page returns.
 - The extension saves a site even when Chrome's permission prompt closes the popup.
+
+## [Chrome extension 0.2.5](https://github.com/hunvreus/clackety/releases/tag/extension-v0.2.5) - 2026-12-17
+
+### Added
+
+- Boost typing and preview sounds to 200% volume. Existing volume preferences and the 55% default stay unchanged.
+
+## [0.2.3](https://github.com/hunvreus/clackety/tree/v0.2.3) - 2026-12-17
+
+### Added
+
+- Both `volume` and `setVolume()` accept gain up to 2. Values above 1 soften loud peaks.
 
 ## [Chrome extension 0.2.4](https://github.com/hunvreus/clackety/releases/tag/extension-v0.2.4) - 2026-12-17
 

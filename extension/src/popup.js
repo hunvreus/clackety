@@ -136,7 +136,8 @@ async function preview(voice) {
 }
 function updateAudio() {
   $('percent').textContent = $('volume').value + '%'
-  $('volume').style.setProperty('--level', $('percent').textContent)
+  const volume = $('volume')
+  volume.style.setProperty('--level', volume.valueAsNumber / Number(volume.max) * 100 + '%')
   if (sample) applyAudio(sample, settings)
 }
 $('volume').oninput = () => {

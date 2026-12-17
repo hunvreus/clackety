@@ -116,6 +116,32 @@ test('last switch wins and failed replacements preserve playback', async () => {
   await keyboard.destroy()
 })
 
+test('boost softens peaks and leaves ordinary volume linear', async () => {
+  const curves = []
+  globalThis.AudioContext.prototype.createWaveShaper = () => {
+    const shaper = { ...node }
+    curves.push(shaper)
+    return shaper
+  }
+  assert.throws(() => clackety({ volume: 2.01 }), RangeError)
+  const keyboard = clackety({ volume: 2, switch: custom })
+  await keyboard.preload()
+  const { curve } = curves[0]
+  assert.equal(gains[0].value, 1)
+  assert.equal(curve[1280], 0.5)
+  assert.equal(curve[768], -0.5)
+  assert.ok(curve[1536] > 0.9 && curve[1536] < 1)
+  assert.ok(curve.every(x => Math.abs(x) <= 1))
+  keyboard.setVolume(1.5)
+  assert.equal(curves.length, 1)
+  assert.equal(gains[0].value, 0.75)
+  keyboard.setVolume(1)
+  assert.equal(gains[0].value, 1)
+  assert.throws(() => keyboard.setVolume(3), RangeError)
+  assert.throws(() => keyboard.setStereo(2), RangeError)
+  await keyboard.destroy()
+})
+
 test('rejects invalid levels and recovers after failed initial load', async () => {
   assert.throws(() => clackety({ volume: NaN }), RangeError)
   const keyboard = clackety({ target, switch: {} })

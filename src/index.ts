@@ -7,7 +7,7 @@ export type { Phase, SoundPack, Switch, SwitchName } from './audio.js'
 export interface Options {
   target?: HTMLElement | Document | Window
   switch?: Switch
-  /** Master volume, 0–1. Default 0.5. */
+  /** Master volume, 0–2. Values above 1 boost with soft clipping. Default 0.5. */
   volume?: number
   /** Maximum fractional pitch variation, 0–1. Default 0.01. */
   pitch?: number
@@ -32,9 +32,9 @@ export interface Keyboard {
   destroy(): Promise<void>
 }
 
-function level(name: string, value: number) {
-  if (!Number.isFinite(value) || value < 0 || value > 1) {
-    throw new RangeError(name + ' must be between 0 and 1')
+function level(name: string, value: number, max = 1) {
+  if (!Number.isFinite(value) || value < 0 || value > max) {
+    throw new RangeError(name + ' must be between 0 and ' + max)
   }
   return value
 }
@@ -42,10 +42,11 @@ function level(name: string, value: number) {
 export function clackety(options: Options = {}): Keyboard {
   const pitch = level('pitch', options.pitch ?? 0.01)
   let stereo = level('stereo', options.stereo ?? 0)
-  let volume = level('volume', options.volume ?? 0.5)
+  let volume = level('volume', options.volume ?? 0.5, 2)
   let selection = options.switch ?? 'novelkeys-cream'
   let context: AudioContext | undefined
   let output: GainNode | undefined
+  let shaper: WaveShaperNode | undefined
   let player: ReturnType<typeof createPlayer> | undefined
   let pack: Decoded | undefined
   let active: Promise<void> | undefined
@@ -55,10 +56,43 @@ export function clackety(options: Options = {}): Keyboard {
   const pressed = new Map<string, Decoded>()
   const resuming = new Map<string, Promise<void>>()
 
+  function applyVolume() {
+    if (!output || !context) return
+    if (volume > 1 && !shaper) {
+      // WaveShaper inputs clamp at ±1. Halve the input and restore gain in the curve.
+      const curve = new Float32Array(2049)
+      for (let i = 0; i < curve.length; i++) {
+        const x = (i - 1024) / 512
+        const magnitude = Math.abs(x)
+        curve[i] = magnitude <= 0.9 ? x
+          : Math.sign(x) * (0.9 + 0.1 * Math.tanh((magnitude - 0.9) * 10))
+      }
+      shaper = context.createWaveShaper()
+      shaper.curve = curve
+      output.disconnect()
+      output.connect(shaper)
+      shaper.connect(context.destination)
+    } else if (volume <= 1 && shaper) {
+      output.disconnect()
+      shaper.disconnect()
+      shaper = undefined
+      output.connect(context.destination)
+    }
+    output.gain.value = shaper ? volume / 2 : volume
+  }
+
+  function disconnect() {
+    output?.disconnect()
+    shaper?.disconnect()
+    output = undefined
+    shaper = undefined
+    player = undefined
+  }
+
   function connect(ctx: AudioContext) {
     output = ctx.createGain()
-    output.gain.value = volume
     output.connect(ctx.destination)
+    applyVolume()
     player = createPlayer(output, pitch, stereo)
   }
 
@@ -147,9 +181,7 @@ export function clackety(options: Options = {}): Keyboard {
       if (!context || !player || destroyed) return
       clear()
       // Disconnect ringing notes so their frozen tails cannot replay on wake.
-      output?.disconnect()
-      output = undefined
-      player = undefined
+      disconnect()
       const ctx = context
       void ctx.suspend().then(() => {
         // A quick return can precede completion of the suspend request.
@@ -197,8 +229,8 @@ export function clackety(options: Options = {}): Keyboard {
       player?.setStereo(stereo)
     },
     setVolume(value) {
-      volume = level('volume', value)
-      if (output) output.gain.value = volume
+      volume = level('volume', value, 2)
+      applyVolume()
     },
     async play(code = 'Space', phase = 'down') {
       const ctx = audio()
@@ -222,11 +254,9 @@ export function clackety(options: Options = {}): Keyboard {
       pending = undefined
       active = undefined
       pack = undefined
-      player = undefined
-      output?.disconnect()
+      disconnect()
       await context?.close()
       context = undefined
-      output = undefined
     },
   }
 }

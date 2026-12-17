@@ -18,7 +18,7 @@ export function siteFor(url) {
 export function preferences(value) {
   if (!value) return { ...defaults, sites: [] }
   const { volume, stereo } = value
-  const validVolume = Number.isFinite(volume) && volume >= 0 && volume <= 1
+  const validVolume = Number.isFinite(volume) && volume >= 0 && volume <= 2
   if (!validVolume || typeof stereo !== 'boolean') {
     value = {
       ...value,
