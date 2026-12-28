@@ -9,6 +9,9 @@
 /privacy.md
   Content-Type: text/markdown; charset=utf-8
   Link: <https://clackety.dev/privacy>; rel="canonical"
+/support.md
+  Content-Type: text/markdown; charset=utf-8
+  Link: <https://clackety.dev/support>; rel="canonical"
 /.well-known/agent-skills/index.json
   Content-Type: application/json
 /.well-known/agent-skills/clackety/SKILL.md

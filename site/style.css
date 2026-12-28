@@ -753,6 +753,16 @@ footer a:is(:hover, :focus-visible) {
   color: var(--ring);
   text-decoration-color: currentColor;
 }
+@media (max-width: 510px) {
+  footer {
+    flex-direction: column-reverse;
+    gap: 12px;
+  }
+  footer nav {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+}
 @media (max-width: 920px) {
   .snippet code {
     font-size: 12px;

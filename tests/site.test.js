@@ -64,7 +64,7 @@ test('the guide, agent skill and public pages are discoverable from the release 
     assert.ok(files.get('robots.txt').includes(origin + path))
     assert.ok(files.get('llms.txt').includes(origin + path))
   }
-  for (const path of ['', 'privacy']) assert.ok(files.get('sitemap.xml').includes(`<loc>${origin}${path}</loc>`))
+  for (const path of ['', 'privacy', 'support']) assert.ok(files.get('sitemap.xml').includes(`<loc>${origin}${path}</loc>`))
   const security = readFileSync('site/public/.well-known/security.txt', 'utf8')
   assert.match(security, /^Contact: (mailto:|https:\/\/)\S+$/m)
   assert.ok(security.includes('Canonical: ' + origin + '.well-known/security.txt'))
@@ -80,7 +80,9 @@ test('the dev server exposes the same guide, skill and privacy links as the buil
     handle(request, response, () => { response.fallback = request.url })
     return response
   }
-  assert.equal(serve('/privacy?source=store').fallback, '/privacy.html?source=store')
+  assert.match(serve('/privacy?source=store').body, /Clackety for Mac/)
+  assert.match(serve('/support')['Content-Type'], /^text\/html/)
+  assert.equal(serve('/support', 'text/markdown').body, serve('/support.md').body)
   assert.equal(serve('/privacy', 'text/markdown').body, serve('/privacy.md').body)
   assert.equal(serve('/').fallback, '/')
   assert.equal(serve('/', 'text/markdown').body, serve('/llms-full.txt').body)
@@ -89,7 +91,26 @@ test('the dev server exposes the same guide, skill and privacy links as the buil
   assert.match(serve('/llms.txt')['Content-Type'], /^text\/plain/)
 })
 
-test('the homepage and privacy policy serve Markdown only when explicitly preferred', async () => {
+test('Mac settings and store metadata link to complete, consistent help pages', () => {
+  const files = new Map()
+  metadata().generateBundle.call({ emitFile: ({ fileName, source }) => files.set(fileName, source) })
+  const prefs = readFileSync('desktop/App/PreferencesView.swift', 'utf8')
+  for (const name of ['privacy', 'support']) {
+    const html = files.get(name + '.html')
+    assert.match(html, /<h2 id="mac">Clackety for Mac/)
+    assert.match(html, /<h2 id="chrome">Clackety for Chrome/)
+    assert.match(html, /mailto:/)
+    assert.doesNotMatch(html, /__\w+__|<script|<iframe/)
+    assert.ok(html.includes('href="https://clackety.dev/' + name + '.md"'))
+    assert.ok(prefs.includes('https://clackety.dev/' + name))
+    assert.ok(files.get('llms.txt').includes('https://clackety.dev/' + name))
+    assert.equal(files.get(name + '.md'), readFileSync(name.toUpperCase() + '.md', 'utf8'))
+  }
+  assert.match(files.get('support.html'), /id="data"/)
+  assert.match(files.get('privacy.html'), /Input Monitoring/)
+})
+
+test('the homepage, support and privacy policy serve Markdown only when explicitly preferred', async () => {
   const ASSETS = { fetch: (request) => new Response(new URL(request.url).pathname) }
   for (const [url, accept, path] of [
     ['/', '*/*', '/'],
@@ -98,6 +119,8 @@ test('the homepage and privacy policy serve Markdown only when explicitly prefer
     ['/', 'text/markdown', '/clackety.md'],
     ['/privacy', 'text/html', '/privacy'],
     ['/privacy', 'text/markdown', '/privacy.md'],
+    ['/support', 'text/markdown', '/support.md'],
+    ['/support', 'text/html', '/support'],
   ]) {
     const response = await worker.fetch(
       new Request('https://example.org' + url, { headers: { accept } }),

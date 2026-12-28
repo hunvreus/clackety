@@ -10,6 +10,8 @@ const files = {
   'clackety-chrome.zip': ['../extension/clackety.zip', 'application/zip'],
   'apple-touch-icon.png': ['../assets/mark.svg', 'image/png'],
   'mark.svg': ['../assets/mark.svg', 'image/svg+xml'],
+  'fonts/instrument-serif.woff2': ['../node_modules/@fontsource/instrument-serif/files/instrument-serif-latin-400-normal.woff2', 'font/woff2'],
+  'fonts/source-sans.woff2': ['../node_modules/@fontsource-variable/source-sans-3/files/source-sans-3-latin-wght-normal.woff2', 'font/woff2'],
   'fonts/instrument-serif-license.txt': [
     '../node_modules/@fontsource/instrument-serif/LICENSE',
     'text/plain',

@@ -1,6 +1,7 @@
 import { label } from '../scripts/switch-label.js'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
+import { marked } from 'marked'
 import { pagePath } from './markdown.js'
 import { macUrl, storeUrl } from './assets.js'
 import { switches } from '../dist/index.js'
@@ -111,10 +112,9 @@ export default function metadata() {
         const path = request.url.split('?')[0]
         const page = pagePath(path, request.headers.accept)
         if (page) response.setHeader('Vary', 'Accept')
-        if (page === '/privacy') request.url = request.url.replace('/privacy', '/privacy.html')
-        const name = (page || path).slice(1)
+        const name = (page || path).slice(1) + (page === '/privacy' || page === '/support' ? '.html' : '')
         if (!files.has(name)) return next()
-        const type = { md: 'text/markdown', json: 'application/json', xml: 'application/xml' }[name.split('.').pop()]
+        const type = { html: 'text/html', md: 'text/markdown', json: 'application/json', xml: 'application/xml' }[name.split('.').pop()]
         response.setHeader('Content-Type', (type || 'text/plain') + '; charset=utf-8')
         response.end(files.get(name))
       })
@@ -133,7 +133,21 @@ function documents() {
   const guide = `# Clackety\n\n${description}\n\n[Interactive keyboard](${site}) · [Clackety for Mac](${site}#mac) · [npm](${npm}) · [Source](${repo})\n\n${docs}[Sound licenses](${repo}/blob/main/NOTICE.md)\n`
   files.set('clackety.md', guide)
   files.set('llms-full.txt', guide)
-  files.set('privacy.md', readFileSync(new URL('../PRIVACY.md', import.meta.url), 'utf8'))
+  const template = readFileSync(new URL('./document.html', import.meta.url), 'utf8')
+  for (const [path, title, summary] of [
+    ['privacy', 'Privacy policy', 'How Clackety for Mac and Chrome uses input events and keeps your settings and recordings on your device.'],
+    ['support', 'Support', 'Set up typing sounds, fix playback issues, move a keyboard or contact Clackety support.'],
+  ]) {
+    const source = readFileSync(new URL('../' + path.toUpperCase() + '.md', import.meta.url), 'utf8')
+    // Only render the two repository documents. Keep anchors used by installed apps stable.
+    const body = marked.parse(source)
+      .replace('<h2>Clackety for Mac', '<h2 id="mac">Clackety for Mac')
+      .replace('<h2>Clackety for Chrome', '<h2 id="chrome">Clackety for Chrome')
+      .replace('<h3>Remove local data', '<h3 id="data">Remove local data')
+    files.set(path + '.md', source)
+    files.set(path + '.html', template.replaceAll('__PATH__', path).replace('__TITLE__', title)
+      .replace('__DESCRIPTION__', summary).replace('<!-- content -->', () => body))
+  }
 
   const skill = readFileSync(new URL('../skills/clackety/SKILL.md', import.meta.url), 'utf8')
   const frontmatter = skill.match(/^---\r?\nname: clackety\r?\ndescription: (.+)\r?\n---\r?\n/)
@@ -159,7 +173,8 @@ Clackety for Mac plays keyboard and mouse sounds across apps from the macOS menu
 
 ## Resources
 
-- [Chrome extension privacy policy](${site}privacy)
+- [Mac and Chrome privacy policy](${site}privacy)
+- [Help and contact](${site}support)
 - [Add to Chrome](${storeUrl()})
 - [Clackety for Mac](${site}#mac)
 - [Interactive demo](${site})
@@ -178,7 +193,7 @@ Clackety for Mac plays keyboard and mouse sounds across apps from the macOS menu
   )
   files.set(
     'sitemap.xml',
-    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${site}</loc></url>\n  <url><loc>${site}privacy</loc></url>\n</urlset>\n`,
+    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${site}</loc></url>\n  <url><loc>${site}privacy</loc></url>\n  <url><loc>${site}support</loc></url>\n</urlset>\n`,
   )
   return files
 }
