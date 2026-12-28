@@ -10,8 +10,12 @@ function row(start, codes) {
 }
 row(1, 'Escape 1 2 3 4 5 6 7 8 9 0 Minus Equal Backspace Tab Q W E R T Y U I O P BracketLeft BracketRight Enter ControlLeft A S D F G H J K L Semicolon Quote Backquote ShiftLeft Backslash Z X C V B N M Comma Period Slash ShiftRight NumpadMultiply AltLeft Space CapsLock F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 NumLock ScrollLock Numpad7 Numpad8 Numpad9 NumpadSubtract Numpad4 Numpad5 Numpad6 NumpadAdd Numpad1 Numpad2 Numpad3 Numpad0 NumpadDecimal')
 row(87, 'F11 F12')
+row(91, 'F13 F14 F15')
+row(3597, 'NumpadEqual')
 row(3612, 'NumpadEnter ControlRight')
-row(3640, 'AltRight')
+row(3637, 'NumpadDivide')
+row(3639, 'PrintScreen AltRight')
+row(3653, 'Pause')
 row(3675, 'MetaLeft MetaRight ContextMenu')
 for (const start of [3655, 57415]) {
   row(start, 'Home ArrowUp PageUp')

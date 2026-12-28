@@ -28,6 +28,13 @@ test('legacy Mechvibes uses scan codes and offset plus duration or per-key filen
   assert.equal(result.keys.Enter, undefined)
 })
 
+test('legacy Mechvibes keeps numpad divide, Print Screen and the other extended keys', () => {
+  const codes = { 91: 'F13', 92: 'F14', 93: 'F15', 3597: 'NumpadEqual', 3612: 'NumpadEnter', 3637: 'NumpadDivide',
+    3639: 'PrintScreen', 3640: 'AltRight', 3653: 'Pause' }
+  const { keys } = pack({ defines: Object.fromEntries(Object.keys(codes).map(code => [code, 'a.wav'])) })
+  assert.deepEqual(Object.keys(keys).sort(), Object.values(codes).sort())
+})
+
 test('unsupported packs and missing files fail before activation', () => {
   assert.throws(() => pack({ defs: { MouseLeft: { audio_file: 'a.wav' } } }))
   assert.throws(() => pack({ defs: { Space: { audio_file: 'https://example.org/a.wav' } } }))
