@@ -10,3 +10,5 @@ extension/store/upload/
 src/orochi.ts
 .clackety-build-*/
 /release/
+xcuserdata/
+*.xcuserstate

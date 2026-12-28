@@ -11,6 +11,8 @@ enum Packs {
     static let mice: [Choice] = (try? resource("MousePacks")) ?? []
 
     static func read(_ url: URL) throws -> Data {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         guard try url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else { throw SoundError.invalid }
         let file = try FileHandle(forReadingFrom: url)
         defer { try? file.close() }

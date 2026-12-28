@@ -48,6 +48,8 @@ jobs:
       - run: command -v ffmpeg || brew install ffmpeg
       - run: pnpm install --frozen-lockfile
       - run: pnpm test:desktop
+      - name: Verify the sandboxed Mac App Store archive
+        run: node scripts/desktop.js --app-store
 
   release:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/extension-v')

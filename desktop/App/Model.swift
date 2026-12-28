@@ -486,6 +486,8 @@ final class Model: ObservableObject {
         // must never cancel a previous write.
         let title = url.deletingPathExtension().lastPathComponent
         exportQueue.async { [weak self] in
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             let result = Result { try keyboard.export(name: title).write(to: url, options: .atomic) }
             DispatchQueue.main.async { [weak self] in
                 do { try result.get() }

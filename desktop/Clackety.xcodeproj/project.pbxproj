@@ -1,0 +1,132 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 77;
+	objects = {
+		1C1A00000000000000000001 /* Project */ = {
+			isa = PBXProject;
+			attributes = { LastUpgradeCheck = 1620; };
+			buildConfigurationList = 1C1A0000000000000000000A;
+			compatibilityVersion = "Xcode 16.0";
+			developmentRegion = en;
+			knownRegions = (en, Base);
+			mainGroup = 1C1A00000000000000000002;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 1C1A00000000000000000003;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (1C1A00000000000000000004);
+		};
+		1C1A00000000000000000002 = {
+			isa = PBXGroup;
+			children = (
+				1C1A00000000000000000005 /* App */,
+				1C1A00000000000000000006 /* Resources */,
+				1C1A00000000000000000003 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		1C1A00000000000000000003 /* Products */ = {
+			isa = PBXGroup;
+			children = (1C1A00000000000000000007 /* Clackety.app */);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		1C1A00000000000000000004 /* Clackety */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 1C1A0000000000000000000B;
+			buildPhases = (
+				1C1A00000000000000000008 /* Sources */,
+				1C1A00000000000000000009 /* Resources */,
+			);
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (
+				1C1A00000000000000000005 /* App */,
+				1C1A00000000000000000006 /* Resources */,
+			);
+			name = Clackety;
+			productName = Clackety;
+			productReference = 1C1A00000000000000000007;
+			productType = "com.apple.product-type.application";
+		};
+		1C1A00000000000000000005 /* App */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = App;
+			sourceTree = "<group>";
+		};
+		1C1A00000000000000000006 /* Resources */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = dist/Store/Resources;
+			sourceTree = "<group>";
+		};
+		1C1A00000000000000000007 /* Clackety.app */ = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			path = Clackety.app;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		1C1A00000000000000000008 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		1C1A00000000000000000009 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		1C1A0000000000000000000A = {
+			isa = XCConfigurationList;
+			buildConfigurations = (1C1A0000000000000000000C);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		1C1A0000000000000000000B = {
+			isa = XCConfigurationList;
+			buildConfigurations = (1C1A0000000000000000000D);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		1C1A0000000000000000000C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARCHS = "arm64 x86_64";
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				ONLY_ACTIVE_ARCH = NO;
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		1C1A0000000000000000000D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Clackety.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				DEAD_CODE_STRIPPING = YES;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_USER_SELECTED_FILES = readwrite;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
+				LIBRARY_SEARCH_PATHS = ("$(inherited)", "$(SRCROOT)/dist/Store");
+				OTHER_LDFLAGS = ("$(inherited)", "-lClacketyVorbis");
+				OTHER_SWIFT_FLAGS = ("$(inherited)", "-Xcc", "-DOV_EXCLUDE_STATIC_CALLBACKS");
+				PRODUCT_BUNDLE_IDENTIFIER = dev.clackety.mac;
+				PRODUCT_NAME = Clackety;
+				SWIFT_INCLUDE_PATHS = ("$(inherited)", "$(SRCROOT)/dist/Store/Headers");
+			};
+			name = Release;
+		};
+	};
+	rootObject = 1C1A00000000000000000001;
+}

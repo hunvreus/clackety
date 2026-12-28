@@ -35,7 +35,7 @@ The quick panel has power, keyboard selection and preview, volume, mouse clicks 
 - **Keyboard → Browse Mechvibes** opens the [keyboard catalog](https://mechvibes.com/sound-packs?type=keyboard) in your browser. Choose **Download zip** and drop the ZIP onto the Keyboard pane. Mouse ZIPs go in the Mouse pane.
 - **Keyboard → Export…** saves a portable `.clackety` file up to 8.5 MB. Double-click it on Mac or use **Import pack** in the Chrome extension to open it with its key edits and recordings.
 
-Sound settings are in local user defaults. Imported layouts and any embedded audio are stored in `~/Library/Application Support/Clackety/`. Physical key codes are used for playback and held-key tracking. No typing history is saved. The app makes no network requests. Turning the switch off removes the event tap.
+Sound settings are in local user defaults. The direct download stores imported layouts and recordings in `~/Library/Application Support/Clackety/`. The Mac App Store build uses the same relative path inside its sandbox. See [support](https://clackety.dev/support#data) for both locations. Physical key codes are used for playback and held-key tracking. No typing history is saved. The app makes no network requests. Turning the switch off removes the event tap.
 
 ## Verification
 
@@ -49,7 +49,15 @@ Run `pnpm test:desktop` to build a disposable [universal app](https://developer.
 
 The input tap and note queue run on a dedicated thread. Keyboard edits swap sound data while notes already playing keep their original recordings. The output parks after a minute without sound and wakes on demand. The optional output test reports submission and first callback times separately. Both exclude physical input and speaker latency.
 
-## Prepare a release
+## Prepare a Mac App Store release
+
+Set the marketing version and a new build number in `desktop/Info.plist`. Run `pnpm archive:store` from the repository root with full Xcode selected. The script prepares the offline sound library, decoder and privacy manifest, then uses Xcode to archive both architectures. It checks signatures, sandbox entitlements, resources and dSYMs. A disposable copy runs the import, export, input and audio checks under its own sandbox identity.
+
+Open `desktop/dist/Clackety-Store-<version>-<build>.xcarchive` in Xcode Organizer. Choose **Distribute App → App Store Connect** and the team that owns `dev.clackety.mac`. Preserve the build number when uploading. Xcode applies distribution signing at this step. Keep the archive and symbols for diagnostics.
+
+After processing, select the build in App Store Connect. Verify previews before granting Input Monitoring, then test typing in another app, mouse clicks, importing a file and exporting a keyboard on a clean Mac or in TestFlight. Use [support](https://clackety.dev/support) and [privacy](https://clackety.dev/privacy#mac) for the product page. Keep the store package separate from the direct download.
+
+## Prepare a direct download
 
 Use one **Developer ID Application** signing identity for your team’s Mac apps. If this Mac already has a valid identity, skip certificate creation. If several are available, set `CLACKETY_SIGN_IDENTITY` to the desired hash from `security find-identity -v -p codesigning`.
 

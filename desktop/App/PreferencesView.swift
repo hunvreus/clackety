@@ -138,6 +138,11 @@ private struct PreferencesView: View {
                 login = SMAppService.mainApp.status
             }
             if login == .requiresApproval { Button("Open Login Items…") { SMAppService.openSystemSettingsLoginItems() } }
+        } footer: {
+            HStack(spacing: 14) {
+                Link("Help", destination: URL(string: "https://clackety.dev/support")!)
+                Link("Privacy Policy", destination: URL(string: "https://clackety.dev/privacy#mac")!)
+            }
         }
         Section("Mute automatically") {
             Toggle("When the microphone is in use", isOn: $model.prefs.muteMic)

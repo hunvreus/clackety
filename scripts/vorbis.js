@@ -35,12 +35,16 @@ export function vorbisDecoder(stage, resources) {
       'res0 mapping0 registry codebook sharedbook lookup bitrate vorbisfile')
       .split(' ').map(name => vorbis + '/lib/' + name + '.c'),
   ]
-  return arch => {
+  function compile(arch) {
     const cwd = resolve(stage, 'decoder-' + arch)
     mkdirSync(cwd)
     execFileSync('clang', ['-target', arch + '-apple-macos15.0', '-Os', '-DNDEBUG',
       '-fvisibility=hidden', ...includes, '-I' + vorbis + '/lib', '-c', ...sources], { cwd, stdio: 'inherit' })
-    const objects = sources.map(path => resolve(cwd, basename(path, '.c') + '.o'))
-    return [...includes, '-Xcc', '-DOV_EXCLUDE_STATIC_CALLBACKS', '-Xlinker', '-dead_strip', ...objects]
+    return sources.map(path => resolve(cwd, basename(path, '.c') + '.o'))
+  }
+  return {
+    compile,
+    headers: [ogg + '/include/ogg', module + '/vorbis', module + '/module.modulemap'],
+    swiftFlags: [...includes, '-Xcc', '-DOV_EXCLUDE_STATIC_CALLBACKS', '-Xlinker', '-dead_strip'],
   }
 }
