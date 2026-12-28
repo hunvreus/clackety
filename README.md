@@ -114,7 +114,7 @@ await keyboard.setSwitch(layout)
 
 ## Switches
 
-Clackety includes 23 sound packs.
+Clackety includes 25 sound packs.
 
 - `alps-skcm-blue`
 - `cherry-mx-black-abs`
@@ -134,13 +134,15 @@ Clackety includes 23 sound packs.
 - `gateron-turquoise-tealios`
 - `ibm-buckling-spring`
 - `kailh-box-navy`
+- `leobog-reaper`
 - `novelkeys-cream`
+- `nuphy-raspberry`
 - `quirky-quack`
 - `topre-purple-hybrid-pbt`
 - `topre`
 - `type-joy`
 
-All 23 built-in packs play separate press and release sounds. The build splits the combined recordings for Cherry MX, Everglide and Topre Purple Hybrid PBT before lossless encoding. Quirky Quack layers a duck call over mechanical keystrokes.
+All 25 built-in packs play separate press and release sounds. The build splits the combined recordings for Cherry MX, Everglide and Topre Purple Hybrid PBT before lossless encoding. Quirky Quack layers a duck call over mechanical keystrokes.
 
 Each built-in switch loads as one dynamic import containing a lossless FLAC at the original WAV sample rate and channel count. Use an ESM
 bundler with code splitting to load only the selected pack. All packs are

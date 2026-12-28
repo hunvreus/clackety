@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Clackety",
   "version": "0.3.0",
-  "description": "Mechanical keyboard and optional mouse sounds on sites you choose. All 23 keyboards play locally.",
+  "description": "Mechanical keyboard and optional mouse sounds on sites you choose. All 25 keyboards play locally.",
   "minimum_chrome_version": "102",
   "icons": {
     "16": "icon-16.png",

@@ -38,7 +38,7 @@ func verify() throws {
     precondition(!stale.canStart(userInitiated: true))
     print("Verified permission retries and background checks")
     let choices: [Choice] = try resource("Keyboards")
-    precondition(choices.count == 23 && codes[36] == "Enter" && codes[126] == "ArrowUp")
+    precondition(choices.count == 25 && codes[36] == "Enter" && codes[126] == "ArrowUp")
     precondition(Preferences().voice == "novelkeys-cream")
     precondition(Packs.mice.count == 5 && Set(Packs.mice.map(\.id)).count == 5)
     precondition(keyLabel("MetaRight") == "Right Command" && keyLabel("NumpadEnter") == "Keypad Enter")

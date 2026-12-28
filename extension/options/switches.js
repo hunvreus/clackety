@@ -23,6 +23,8 @@ const finishes = {
   'gateron-ink-red': ['#b02946', '#d05a5e'],
   'topre-purple-hybrid-pbt': ['#7057a0', '#514d57'],
   'ibm-buckling-spring': ['#b6a994', '#575350'],
+  'nuphy-raspberry': ['#c92d5c', '#f1dfe3'],
+  'leobog-reaper': ['#8d939b', '#3b3d43'],
   'type-joy': ['#80a969', '#d9e9c8'],
 }
 export const order = Object.keys(finishes)

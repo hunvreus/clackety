@@ -119,7 +119,7 @@ export function createEditor({ keys, select, sound, stopPreview, applyMix }) {
     card.style.setProperty('--shell', shell)
     card.querySelector('.model').innerHTML = model
     const split = id === 'imported' ? ['Imported', name] :
-      name.match(/^(Cherry MX|Gateron|Everglide|Kailh|Topre|Drop|Durock|Alps|NovelKeys|IBM) (.+)$/)?.slice(1) ?? ['Clackety', name.split(' · ')[0]]
+      name.match(/^(Cherry MX|Gateron|Everglide|Kailh|Topre|Drop|Durock|Alps|NovelKeys|NuPhy|LEOBOG|IBM) (.+)$/)?.slice(1) ?? ['Clackety', name.split(' · ')[0]]
     card.querySelector('small').textContent = id === 'type-joy' ? 'WebDevCody' : id === 'topre' ? 'Keyboard' : split[0]
     card.querySelector('b').textContent = split[1]
     const pick = card.querySelector('.switch-pick')

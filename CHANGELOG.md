@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Added NuPhy Raspberry and LEOBOG Reaper, recorded in stereo by Josh Comeau for Button Sounds.
+
 ## Mac 0.1.0, Chrome 0.3.0 and JavaScript 0.3.0 - 2026-12-28
 
 ### Mac 0.1.0

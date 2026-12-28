@@ -1,12 +1,13 @@
 # Sound credits
 
-Clackety uses recordings from [Thock Soundpacks](https://github.com/kamillobinski/thock-soundpacks). The source archives in `packs/` identify the recordings in each `config.json`. The build splits combined Mechvibes keystrokes into presses and releases, trims lead-ins, fades clip edges and encodes each pack as lossless FLAC at its original sample rate and channel count.
+Clackety uses recordings from [Thock Soundpacks](https://github.com/kamillobinski/thock-soundpacks) and [Button Sounds](https://github.com/joshwcomeau/button-sounds). The source archives in `packs/` identify the recordings in each `config.json`. The build splits combined Mechvibes keystrokes into presses and releases, trims lead-ins, fades clip edges and encodes each pack as lossless FLAC at its original sample rate and channel count.
 
 | Source | Packs |
 | --- | --- |
 | Thomas Lai, [kbsim](https://github.com/tplai/kbsim) | Alps SKCM Blue, Drop Holy Panda, Durock Alpaca, Gateron Ink Black, Ink Red and Turquoise Tealios, IBM Buckling Spring, Kailh Box Navy, NovelKeys Cream and Topre |
 | Hải Nguyễn, [Mechvibes](https://github.com/hainguyents13/mechvibes) | Cherry MX Black, Blue, Brown and Red (ABS and PBT), Everglide Crystal Purple and Oreo, Topre Purple Hybrid PBT |
 | Web Dev Cody, [Type Joy](https://github.com/webdevcody/type-joy) | Type Joy (listed as Unknown in Thock) |
+| Josh Comeau, [Button Sounds](https://github.com/joshwcomeau/button-sounds) | LEOBOG Reaper and NuPhy Raspberry (split into single clips and converted to 16-bit) |
 | Freesound Community and Thomas Lai | Quirky Quack |
 
 ## Mouse
@@ -77,4 +78,17 @@ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
 AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+## Button Sounds license
+
+MIT License
+
+Copyright (c) 2026-present Josh Comeau
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.

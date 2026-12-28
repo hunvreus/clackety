@@ -104,9 +104,9 @@ test('all bundled switches decode once each and play separate releases', async (
     await keyboard.play('Space', 'up')
     assert.equal(played.length - before, 1, name)
   }
-  assert.equal(decodes, 23)
-  assert.equal(switches.length, 23)
-  assert.deepEqual(played, Array(46).fill('fLaC'))
+  assert.equal(decodes, 25)
+  assert.equal(switches.length, 25)
+  assert.deepEqual(played, Array(50).fill('fLaC'))
   assert.equal(keyboard.enabled, false)
   await keyboard.destroy()
 })
