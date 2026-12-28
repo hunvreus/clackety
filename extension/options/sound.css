@@ -1,0 +1,65 @@
+@import './base.css';
+
+.title, .heading, .setting, .heading a, #reset-mix {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.title { flex-wrap: wrap; margin-bottom: clamp(24px, 5vh, 48px); }
+.heading a, #reset-mix {
+  color: var(--faint);
+  font-size: 15px;
+  font-weight: 550;
+  gap: 4px;
+  padding: 6px 0;
+}
+#reset-mix { gap: 7px; }
+.heading a:hover, #reset-mix:hover { color: var(--ring); }
+.columns {
+  --gutter: clamp(24px, 4vw, 48px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.columns > section { padding-right: var(--gutter); }
+.columns > div {
+  min-width: 0;
+  border-left: 1px solid var(--input);
+  padding-left: var(--gutter);
+}
+h2 { font-size: 34px; line-height: 1.14; }
+.controls { margin: 16px 0; }
+.controls select { flex: 1; width: 100%; }
+.controls .btn.listen { color: #291707; }
+.sliders {
+  display: grid;
+  grid-template-columns: 8.2em minmax(0, 1fr) 3.4em;
+  gap: 0 12px;
+  grid-auto-rows: 46px;
+  align-items: center;
+}
+.sliders span {
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.sliders + .setting { border-top: 1px solid var(--input); margin-top: 10px; padding-top: 10px; }
+.setting { cursor: pointer; }
+section > .setting { min-height: 44px; }
+section > .setting:first-of-type { min-height: 55px; }
+section + section { margin-top: 36px; }
+section + section h2 { margin-bottom: 17px; }
+#status { display: block; position: static; margin-top: 18px; color: var(--ring); }
+@media (max-width: 760px) {
+  .columns { display: block; }
+  section + section { margin-top: 22px; }
+  section + section h2 { margin-bottom: 6px; }
+  main { max-width: 540px; margin-inline: auto; }
+  .columns > section { padding: 0; }
+  .columns > div { padding: 24px 0 0; margin-top: 20px; border-left: none; border-top: 1px solid var(--input); }
+}
+@media (max-width: 430px) {
+  .sliders { grid-template-columns: auto minmax(0, 1fr) 3em; font-size: 15px; gap: 0 8px; }
+  .title h1 { font-size: 36px; }
+  #reset-mix { font-size: 14px; }
+}

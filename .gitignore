@@ -7,3 +7,6 @@ extension/clackety.zip
 .wrangler/
 .DS_Store
 extension/store/upload/
+src/orochi.ts
+.clackety-build-*/
+/release/

@@ -6,14 +6,17 @@
   <header>
     <h1>Clackety</h1>
     <label class="power">
-      <input id="power" disabled type="checkbox" role="switch" aria-label="Typing sounds" />
+      <input id="power" disabled type="checkbox" role="switch" aria-label="Clackety sounds" />
       <span aria-hidden="true"></span>
     </label>
   </header>
   <main>
     <div class="controls">
       <div>
-        <label for="voice">Keyboard</label>
+        <div class="row">
+          <label for="voice">Keyboard</label>
+          <a href="editor.html" target="_blank" rel="noopener">Import or edit <!-- icon:external --></a>
+        </div>
         <div class="keyboard">
           <select id="voice" disabled>
             <!-- switches -->
@@ -25,9 +28,22 @@
         <label for="volume">Volume</label>
         <input type="range" id="volume" min="0" max="200" disabled />
         <span id="percent" aria-hidden="true"></span>
-        <label for="stereo">Stereo <input type="checkbox" id="stereo" disabled /></label>
       </div>
-      <div>
+      <label class="row" for="mouse">Mouse clicks
+        <input id="mouse" type="checkbox" role="switch" disabled />
+      </label>
+      <div class="row">
+        <label for="sleep">Sleep</label>
+        <select id="sleep" disabled>
+          <option value="0">Off</option>
+          <option id="until" value="until" hidden disabled></option>
+          <option value="5">5 minutes</option>
+          <option value="15">15 minutes</option>
+          <option value="30">30 minutes</option>
+          <option value="60">1 hour</option>
+        </select>
+      </div>
+      <div class="row site-mode">
         <label for="mode">Play on</label>
         <select id="mode" disabled>
           <option value="some">Some sites</option>
@@ -37,7 +53,7 @@
     </div>
     <section id="sites" aria-label="Selected sites" hidden>
       <div class="list">
-        <p id="empty">No sites (yet)</p>
+        <p id="empty">No sites selected</p>
         <ul id="saved"></ul>
       </div>
       <button id="restore" hidden>Restore site access</button>
@@ -46,6 +62,9 @@
     <template id="remove"><button class="remove"><!-- icon:remove --></button></template>
     <output id="status" role="status"></output>
   </main>
-  <footer hidden>Press <kbd id="shortcut"></kbd> to turn sounds on or off.</footer>
+  <footer class="row">
+    <button id="options"><!-- icon:settings -->Sound settings</button>
+    <span hidden>Toggle <kbd id="shortcut"></kbd></span>
+  </footer>
   <script type="module" src="popup.js"></script>
 </html>

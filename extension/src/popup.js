@@ -1,4 +1,6 @@
-import { all, applyAudio, preferences, siteFor } from './rules.js'
+import { bindPreview } from './preview.js'
+import { updateSettings } from './settings.js'
+import { all, asleep, preferences, siteFor } from './rules.js'
 const $ = (id) => document.getElementById(id)
 const palette = matchMedia('(prefers-color-scheme: dark)')
 function syncTheme() {
@@ -8,8 +10,8 @@ syncTheme()
 palette.addEventListener('change', syncTheme)
 const activeTab = chrome.tabs.query({ active: true, currentWindow: true })
 const storedSettings = chrome.storage.local.get('settings')
-let site, settings, sample
-let previewId = 0
+let site, settings
+const showPreview = bindPreview(action)
 let missing = []
 chrome.commands.getAll().then((commands) => {
   const shortcut = commands.find((c) => c.name === 'toggle')?.shortcut
@@ -18,22 +20,49 @@ chrome.commands.getAll().then((commands) => {
   $('shortcut').parentElement.hidden = false
 })
 
-// The shortcut runs in the worker. Keep in-progress slider edits and focus intact.
+// Rebase a slider drag onto incoming edits from shortcuts and the editor.
+// Each write only touches its own fields, even if another tab just saved.
+let changingVolume = false
+function receive(next) {
+  if (changingVolume) next.volume = settings.volume
+  settings = next
+  render()
+}
 chrome.storage.local.onChanged.addListener(({ settings: change }) => {
-  if (!change) return
-  const next = preferences(change.newValue)
-  if (!settings) settings = next
-  else settings.paused = next.paused
-  $('power').checked = !settings.paused
+  if (change) receive(preferences(change.newValue))
 })
 
+let wake
+function showSleep() {
+  const sleeping = asleep(settings)
+  $('power').checked = !settings.paused && !sleeping
+  $('sleep').disabled = !!settings.paused
+  $('sleep').value = sleeping ? 'until' : '0'
+  clearTimeout(wake)
+  if (sleeping) {
+    $('until').textContent = 'Until ' + new Date(settings.sleepUntil).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+    wake = setTimeout(showSleep, settings.sleepUntil - Date.now() + 1)
+  }
+}
+$('sleep').onchange = action(async () => {
+  const minutes = Number($('sleep').value)
+  const until = Date.now() + 60000 * minutes
+  await save(current => {
+    if (minutes) current.sleepUntil = until
+    else delete current.sleepUntil
+  })
+})
+
+let siteList
 function render() {
-  $('power').checked = !settings.paused
-  $('voice').value = settings.voice
-  $('stereo').checked = settings.stereo
+  showSleep()
+  $('mouse').checked = !!settings.mix?.mouse
   $('volume').value = Math.round(settings.volume * 100)
-  updateAudio()
+  showVolume()
+  const list = JSON.stringify([site, settings.everywhere, settings.sites])
   $('mode').value = settings.everywhere ? 'all' : 'some'
+  if (list === siteList) return
+  siteList = list
   $('sites').hidden = settings.everywhere
   $('add').hidden = settings.sites.includes(site)
   $('add').disabled = !site
@@ -53,8 +82,9 @@ function render() {
     remove.title = 'Remove ' + label
     remove.setAttribute('aria-label', remove.title)
     remove.onclick = action(async () => {
-      settings.sites = settings.sites.filter((entry) => entry !== origin)
-      await save()
+      await save(current => {
+        current.sites = current.sites.filter(entry => entry !== origin)
+      })
       await chrome.permissions.remove({ origins })
     })
     row.append(remove)
@@ -74,21 +104,21 @@ function render() {
 $('restore').onclick = action(async () => {
   if (!(await chrome.permissions.request({ origins: [...missing] })))
     throw new Error('Site access was declined.')
+  siteList = undefined
   render()
 })
 
-async function save() {
-  await chrome.storage.local.set({ settings })
-  render()
+async function save(edit) {
+  receive(await updateSettings(edit))
 }
+
 function action(fn) {
   return async () => {
     $('status').textContent = ''
     try {
       await fn()
     } catch (error) {
-      settings = preferences((await chrome.storage.local.get('settings')).settings)
-      render()
+      receive(preferences((await chrome.storage.local.get('settings')).settings))
       $('status').textContent = error.message
     }
   }
@@ -104,67 +134,39 @@ async function grantAccess(site) {
     // An existing grant produces no onAdded event.
     const result = await chrome.runtime.sendMessage({ type: 'grant-access', site })
     if (result.error) throw new Error(result.error)
-    settings = result.settings
-    render()
+    receive(result.settings)
   } finally {
     await chrome.storage.session.remove(key)
   }
 }
-function setPlaying(playing) {
-  $('play').classList.toggle('playing', playing)
-  $('play').setAttribute('aria-label', playing ? 'Stop sample' : 'Play sample')
-}
-async function preview(voice) {
-  const request = ++previewId
-  const current = () => request === previewId
-  setPlaying(true)
-  $('status').textContent = ''
-  try {
-    const [{ clackety }, { playSequence }] = await Promise.all([
-      import('./engine/index.js'),
-      import('./sample.js'),
-    ])
-    if (!current()) return
-    sample ??= clackety({ switch: voice })
-    applyAudio(sample, settings)
-    await Promise.all([sample.setSwitch(voice), playSequence(sample, current)])
-  } catch {
-    if (current()) $('status').textContent = 'Could not play this sound.'
-  } finally {
-    if (current()) setPlaying(false)
-  }
-}
-function updateAudio() {
-  $('percent').textContent = $('volume').value + '%'
+function showVolume() {
   const volume = $('volume')
+  $('percent').textContent = volume.value + '%'
+  volume.setAttribute('aria-valuetext', $('percent').textContent)
   volume.style.setProperty('--level', volume.valueAsNumber / Number(volume.max) * 100 + '%')
-  if (sample) applyAudio(sample, settings)
+  showPreview(settings)
 }
 $('volume').oninput = () => {
+  changingVolume = true
   settings.volume = $('volume').valueAsNumber / 100
-  updateAudio()
+  showVolume()
 }
-$('volume').onchange = action(() => chrome.storage.local.set({ settings }))
-$('stereo').onchange = action(async () => {
-  settings.stereo = $('stereo').checked
-  updateAudio()
-  await chrome.storage.local.set({ settings })
+$('volume').onchange = action(() => {
+  changingVolume = false
+  const volume = settings.volume
+  return save(current => { current.volume = volume })
 })
+$('mouse').onchange = action(() => {
+  const mouse = $('mouse').checked
+  return save(current => { current.mix = { ...current.mix, mouse } })
+})
+$('options').onclick = action(() => chrome.runtime.openOptionsPage())
 $('power').onchange = action(async () => {
-  settings.paused = !$('power').checked
-  await save()
-})
-$('play').onclick = () => {
-  if (!$('play').classList.contains('playing')) return preview($('voice').value)
-  previewId++
-  setPlaying(false)
-  void sample?.destroy()
-  sample = undefined
-}
-$('voice').onchange = action(async () => {
-  settings.voice = $('voice').value
-  preview(settings.voice)
-  await save()
+  const paused = !$('power').checked
+  await save(current => {
+    delete current.sleepUntil
+    current.paused = paused
+  })
 })
 $('add').onclick = action(async () => {
   if (!site || settings.sites.includes(site)) return
@@ -179,8 +181,7 @@ $('mode').onchange = action(async () => {
       return
     }
     await chrome.permissions.remove({ origins: all })
-    settings.everywhere = false
-    await save()
+    await save(current => { current.everywhere = false })
   } finally {
     mode.disabled = false
   }
@@ -192,7 +193,7 @@ Promise.all([activeTab, storedSettings])
     site = current?.url && siteFor(current.url)
     settings ??= preferences(stored.settings)
     render()
-    for (const id of ['power', 'mode', 'voice', 'play', 'volume', 'stereo']) $(id).disabled = false
+    for (const id of ['power', 'mode', 'voice', 'play', 'volume', 'mouse']) $(id).disabled = false
   })
   .catch(() => {
     $('status').textContent = 'Could not load your settings. Reopen Clackety.'

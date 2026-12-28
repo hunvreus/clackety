@@ -1,10 +1,11 @@
-import { createPlayer, load } from './audio.js'
-import type { Decoded, Phase, Switch } from './audio.js'
+import { mice } from './catalog.js'
+import { createPlayer, load, loadMouse } from './audio.js'
+import type { Decoded, Mix, Phase, Switch } from './audio.js'
 
 export { switches } from './audio.js'
-export type { Phase, SoundPack, Switch, SwitchName } from './audio.js'
+export type { Layout, Mix, Phase, SoundPack, Switch, SwitchName } from './audio.js'
 
-export interface Options {
+export interface Options extends Partial<Mix> {
   target?: HTMLElement | Document | Window
   /** Try to resume unexpected device interruptions while active. Default false. */
   autoResume?: boolean
@@ -22,6 +23,8 @@ export interface Keyboard {
   enable(): Promise<void>
   disable(): void
   preload(): Promise<void>
+  /** Warm the click pack without loading any keyboard recordings. */
+  preloadMouse(): Promise<void>
   /** Pause existing audio and retain decoded samples until resume(). */
   suspend(): void
   /** Best-effort wake of an existing audio context. Does not play or attach listeners. */
@@ -29,8 +32,14 @@ export interface Keyboard {
   setSwitch(selection: Switch): Promise<void>
   setVolume(volume: number): void
   setStereo(width: number): void
-  /** Play one sample without attaching listeners. Call from a user gesture. */
-  play(code?: string, phase?: Phase): Promise<void>
+  setMix(settings: Partial<Mix>): void
+  /** Suppress new sounds for this many milliseconds. Pass zero to wake. */
+  sleep(milliseconds: number): void
+  /** Route this context to a browser-authorized output. Empty string selects the default. */
+  setOutputDevice(id: string): Promise<void>
+  playMouse(button?: number, phase?: Phase, pan?: number): Promise<void>
+  /** Play one sample. Optional maxDelay drops stale real-time input during device wake. */
+  play(code?: string, phase?: Phase, maxDelay?: number): Promise<void>
   destroy(): Promise<void>
 }
 
@@ -41,8 +50,74 @@ function level(name: string, value: number, max = 1) {
   return value
 }
 
+const defaults: Mix = {
+  pitch: 0.01, tone: 0, keyboardVolume: 1, releaseVolume: 0.75,
+  mouseSound: 'orochi', mouse: false, mouseVolume: 1, muteModifiers: false, soften: false, ding: false, muteMedia: false,
+}
+
+function resolveMix(previous: Mix, changes: Partial<Mix>): Mix {
+  const next = { ...previous }
+  for (const key of Object.keys(defaults) as (keyof Mix)[]) {
+    const value = changes[key]
+    if (value === undefined) continue
+    if (typeof value !== typeof defaults[key]) throw new TypeError('Invalid ' + key)
+    if (key === 'mouseSound' && !Object.hasOwn(mice, String(value))) throw new RangeError('Unknown mouse sound')
+    if (typeof value === 'number') {
+      if (key === 'tone') level(key, Math.abs(value), 12)
+      else level(key, value, key === 'pitch' ? 1 : 2)
+    }
+    Object.assign(next, { [key]: value })
+  }
+  return next
+}
+
 export function clackety(options: Options = {}): Keyboard {
-  const pitch = level('pitch', options.pitch ?? 0.01)
+  let mix = resolveMix(defaults, options)
+  let mousePack: Decoded | undefined
+  let mouseRequest: Promise<void> | undefined
+  const buttons = new Set<number>()
+  const media = new Set<HTMLMediaElement>()
+  function trackMedia(event: Event) {
+    const el = event.target as HTMLMediaElement | null
+    if (!el || !['audio', 'video'].includes(el.localName) && !(el instanceof HTMLMediaElement)) return
+    if (el.paused || el.ended || el.muted || !el.volume || event.type === 'emptied') media.delete(el)
+    else media.add(el)
+  }
+  let sleepUntil = 0
+  function muted() {
+    if (sleepUntil && Date.now() < sleepUntil) return true
+    if (!mix.muteMedia) return false
+    for (const el of media) {
+      if (el.isConnected && !el.paused && !el.ended && !el.muted && el.volume) return true
+      media.delete(el)
+    }
+    return false
+  }
+
+  let mediaEvents: AbortController | undefined
+  function watchMedia() {
+    if (mix.muteMedia && !mediaEvents && typeof document !== 'undefined') {
+      mediaEvents = new AbortController()
+      const documents = [document]
+      // An editor can live in a same-origin iframe below a playing video.
+      // Never inspect media on a cross-origin page.
+      if (typeof window !== 'undefined' && window.top && window !== window.top) {
+        try { documents.push(window.top.document) } catch { /* cross-origin */ }
+      }
+      for (const scope of documents) {
+        for (const type of ['playing', 'pause', 'ended', 'volumechange', 'emptied']) {
+          scope.addEventListener(type, trackMedia, { capture: true, signal: mediaEvents.signal })
+        }
+        scope.querySelectorAll<HTMLMediaElement>('audio,video').forEach(el => {
+          if (!el.paused && !el.ended && !el.muted && el.volume) media.add(el)
+        })
+      }
+    } else if (!mix.muteMedia && mediaEvents) {
+      mediaEvents.abort()
+      mediaEvents = undefined
+      media.clear()
+    }
+  }
   let stereo = level('stereo', options.stereo ?? 0)
   let volume = level('volume', options.volume ?? 0.5, 2)
   let selection = options.switch ?? 'novelkeys-cream'
@@ -51,16 +126,17 @@ export function clackety(options: Options = {}): Keyboard {
   let shaper: WaveShaperNode | undefined
   let player: ReturnType<typeof createPlayer> | undefined
   let pack: Decoded | undefined
+  let activeSelection: Switch | undefined
   let active: Promise<void> | undefined
   let pending: Promise<void> | undefined
   let listeners: AbortController | undefined
   let destroyed = false
   const pressed = new Map<string, Decoded>()
-  const resuming = new Map<string, Promise<void>>()
+  const resuming = new Map<string, { started: number; released: boolean }>()
 
   function applyVolume() {
     if (!output || !context) return
-    if (volume > 1 && !shaper) {
+    if ((volume > 1 || mix.soften) && !shaper) {
       // WaveShaper inputs clamp at ±1. Halve the input and restore gain in the curve.
       const curve = new Float32Array(2049)
       for (let i = 0; i < curve.length; i++) {
@@ -74,7 +150,7 @@ export function clackety(options: Options = {}): Keyboard {
       output.disconnect()
       output.connect(shaper)
       shaper.connect(context.destination)
-    } else if (volume <= 1 && shaper) {
+    } else if (volume <= 1 && !mix.soften && shaper) {
       output.disconnect()
       shaper.disconnect()
       shaper = undefined
@@ -95,37 +171,87 @@ export function clackety(options: Options = {}): Keyboard {
     output = ctx.createGain()
     output.connect(ctx.destination)
     applyVolume()
-    player = createPlayer(output, pitch, stereo)
+    player = createPlayer(output, mix, stereo)
   }
 
   function audio() {
     if (destroyed) throw new Error('Keyboard has been destroyed')
     if (!context) {
       context = new AudioContext({ latencyHint: 'interactive' })
+      watchMedia()
       connect(context)
       if (options.autoResume) context.onstatechange = unlock
     }
     return context
   }
 
-  async function preload() {
+  function prepareMouse(ctx: AudioContext) {
+    if (mouseRequest) return mouseRequest
+    const request = loadMouse(ctx, mix.mouseSound).then(result => {
+      if (!destroyed && request === mouseRequest) mousePack = result
+    }).catch(error => {
+      if (request === mouseRequest) mouseRequest = undefined
+      throw error
+    })
+    return mouseRequest = request
+  }
+
+  async function playMouse(button = 0, phase: Phase = 'down', pan = 0) {
+    if (!mix.mouse || muted() || !Number.isFinite(pan)) return
+    const ctx = audio()
+    const current = player
+    if (!current) return
+    if (!mousePack || ctx.state !== 'running') {
+      const chosen = mix.mouseSound
+      const started = performance.now()
+      await Promise.all([prepareMouse(ctx), ctx.state !== 'running' && ctx.state !== 'closed' && ctx.resume()])
+      if (mix.mouseSound !== chosen || performance.now() - started > 150) return
+    }
+    if (mousePack && current === player && mix.mouse && ctx.state === 'running' && !muted()) {
+      current.play(mousePack, button === 2 ? 'Right' : 'Left', phase, Math.max(-1, Math.min(1, pan)))
+    }
+  }
+
+  function onMouse(event: Event) {
+    const { button, clientX } = event as MouseEvent
+    if (!mix.mouse || !player) return
+    const down = event.type === 'mousedown'
+    if (down) {
+      if (muted()) return
+      buttons.add(button)
+    } else if (!buttons.delete(button)) return
+    void playMouse(button, down ? 'down' : 'up', 2 * clientX / window.innerWidth - 1).catch(() => {})
+  }
+
+  async function preload(waitForMouse = true) {
     const ctx = audio()
     if (!pending) {
-      const request = load(ctx, selection).then(result => {
+      const chosen = selection
+      const request = load(ctx, chosen).then(result => {
         if (pending === request) {
           pack = result
           active = request
+          activeSelection = chosen
         }
       }).catch(error => {
         if (pending === request) {
-          pending = undefined
-          if (!pack) disable()
+          // A bad file must not poison subsequent manual previews.
+          pending = active
+          if (activeSelection) selection = activeSelection
+          else disable()
         }
         throw error
       })
       pending = request
     }
-    return pending
+    const request = pending
+    // Clicks are optional. A failed mouse pack must not silence typing.
+    // Callers that need explicit click errors can await preloadMouse().
+    if (mix.mouse && !mousePack) {
+      const clicks = prepareMouse(ctx).catch(() => {})
+      if (waitForMouse) await Promise.all([request, clicks])
+    }
+    return request
   }
 
   function unlock() {
@@ -135,37 +261,47 @@ export function clackety(options: Options = {}): Keyboard {
   }
 
   function clear() {
+    buttons.clear()
     pressed.clear()
     resuming.clear()
   }
 
   function press(code: string) {
-    if (pack && player?.play(pack, code, 'down')) pressed.set(code, pack)
+    if (!muted() && pack && player?.play(pack, code, 'down')) pressed.set(code, pack)
+  }
+
+  function release(code: string, composing = false) {
+    const original = pressed.get(code)
+    pressed.delete(code)
+    if (original && !muted() && !composing && context?.state === 'running') player?.play(original, code, 'up')
   }
 
   function onKey(event: Event) {
     const { code, repeat, isComposing } = event as KeyboardEvent
     if (!player) return
+    const waiting = resuming.get(code)
     if (event.type === 'keydown') {
-      if (!code || repeat || isComposing || pressed.has(code) || resuming.has(code)) return
+      if (!code || repeat || isComposing || pressed.has(code) || (waiting && !waiting.released)) return
+      if (waiting) resuming.delete(code)
       if (context?.state === 'running') {
         press(code)
       } else if (context && context.state !== 'closed') {
-        const request = context.resume()
-        resuming.set(code, request)
-        void request.then(() => {
-          if (resuming.get(code) !== request) return
+        const tap = { started: performance.now(), released: false }
+        resuming.set(code, tap)
+        void context.resume().then(() => {
+          if (resuming.get(code) !== tap) return
           resuming.delete(code)
+          // Keep a quick tap across device wake, discard stale queued input.
+          if (performance.now() - tap.started > 150 || context?.state !== 'running') return
           press(code)
+          if (tap.released) release(code)
         }, () => {
-          if (resuming.get(code) === request) resuming.delete(code)
+          if (resuming.get(code) === tap) resuming.delete(code)
         })
       }
     } else {
-      resuming.delete(code)
-      const original = pressed.get(code)
-      pressed.delete(code)
-      if (original && !isComposing && context?.state === 'running') player?.play(original, code, 'up')
+      if (waiting) waiting.released = true
+      release(code, isComposing)
       // macOS can omit keyup events for shortcuts held with Command.
       if (code === 'MetaLeft' || code === 'MetaRight') clear()
     }
@@ -179,7 +315,7 @@ export function clackety(options: Options = {}): Keyboard {
 
   return {
     get enabled() { return !!listeners },
-    preload,
+    preload: () => preload(),
     suspend() {
       if (!context || !player || destroyed) return
       clear()
@@ -199,7 +335,7 @@ export function clackety(options: Options = {}): Keyboard {
     async enable() {
       const ctx = audio()
       // Outside a gesture, resume() can stay pending until the first user input.
-      const resume = player && ctx.state === 'suspended' ? ctx.resume() : undefined
+      const resume = player && ctx.state !== 'running' && ctx.state !== 'closed' ? ctx.resume() : undefined
       const ready = globalThis.navigator?.userActivation?.isActive ? resume : undefined
       if (!ready) void resume?.catch(() => {})
       if (!listeners) {
@@ -208,9 +344,20 @@ export function clackety(options: Options = {}): Keyboard {
         const settings = { capture: true, signal: listeners.signal }
         target.addEventListener('keydown', onKey, settings)
         target.addEventListener('keyup', onKey, settings)
+        target.addEventListener('mousedown', onMouse, settings)
+        target.addEventListener('mouseup', onMouse, settings)
+        for (const type of ['dragstart', 'contextmenu', 'pointercancel'])
+          target.addEventListener(type, () => buttons.clear(), settings)
         target.addEventListener('pointerdown', unlock, settings)
-        target.addEventListener('blur', clear, settings)
-        document.defaultView?.addEventListener('blur', clear, settings)
+        // Descendant blur is normal when Tab or a mouse click moves focus.
+        const direct = { signal: listeners.signal }
+        if ('contains' in target && target !== document) {
+          target.addEventListener('focusout', event => {
+            const next = (event as FocusEvent).relatedTarget
+            if (!next || !('nodeType' in next) || !target.contains(next as Node)) clear()
+          }, direct)
+        } else target.addEventListener('blur', clear, direct)
+        if (target !== document.defaultView) document.defaultView?.addEventListener('blur', clear, direct)
         document.addEventListener('visibilitychange', clear, settings)
       }
       const session = listeners
@@ -225,7 +372,37 @@ export function clackety(options: Options = {}): Keyboard {
         selection = next
         pending = undefined
       }
-      return preload()
+      return preload(false)
+    },
+    playMouse,
+    async preloadMouse() {
+      if (mix.mouse) await prepareMouse(audio())
+    },
+    sleep(milliseconds) {
+      if (!Number.isFinite(milliseconds) || milliseconds < 0) throw new RangeError('Invalid sleep duration')
+      sleepUntil = milliseconds ? Date.now() + milliseconds : 0
+      clear()
+    },
+    async setOutputDevice(id) {
+      const ctx = audio() as AudioContext & { setSinkId?: (id: string) => Promise<void> }
+      if (!ctx.setSinkId) throw new DOMException('Output selection unavailable', 'NotSupportedError')
+      await ctx.setSinkId(id)
+    },
+    setMix(changes) {
+      const next = resolveMix(mix, changes)
+      if (mix.mouseSound !== next.mouseSound) {
+        mousePack = undefined
+        mouseRequest = undefined
+        buttons.clear()
+      }
+      mix = next
+      if (!mix.mouse) buttons.clear()
+      if (context && !destroyed) {
+        watchMedia()
+        if (mix.mouse) void prepareMouse(context).catch(() => {})
+      }
+      player?.setMix(mix)
+      applyVolume()
     },
     setStereo(width) {
       stereo = level('stereo', width)
@@ -235,27 +412,32 @@ export function clackety(options: Options = {}): Keyboard {
       volume = level('volume', value, 2)
       applyVolume()
     },
-    async play(code = 'Space', phase = 'down') {
+    async play(code = 'Space', phase = 'down', maxDelay = Infinity) {
       const ctx = audio()
       const current = player
-      if (!current) return
+      if (!current || muted()) return
       if (pack && pending && ctx.state === 'running' && active === pending) {
         current.play(pack, code, phase)
         return
       }
-      const ready = preload()
+      const start = performance.now()
+      const ready = preload(false)
       const request = pending
       await Promise.all([ready, ctx.state !== 'running' && ctx.state !== 'closed' && ctx.resume()])
-      if (current === player && request === pending && pack && ctx.state === 'running') {
+      if (performance.now() - start <= maxDelay && !muted() && current === player && request === pending && pack && ctx.state === 'running') {
         current.play(pack, code, phase)
       }
     },
     async destroy() {
       if (destroyed) return
       destroyed = true
+      mediaEvents?.abort()
+      media.clear()
+      mousePack = undefined
       disable()
       pending = undefined
       active = undefined
+      activeSelection = undefined
       pack = undefined
       disconnect()
       if (context) context.onstatechange = null

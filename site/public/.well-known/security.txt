@@ -1,0 +1,4 @@
+Contact: mailto:hunvreus@gmail.com
+Expires: 2027-12-20T00:00:00Z
+Preferred-Languages: en
+Canonical: https://clackety.dev/.well-known/security.txt

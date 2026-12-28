@@ -1,7 +1,9 @@
 const button = document.getElementById('get-extension')
-const local = location.origin === 'http://127.0.0.1:5199'
+const local = ['http://127.0.0.1:5199', 'http://127.0.0.1:5284'].includes(location.origin)
 
+let sequence = 0
 async function detect() {
+  const request = ++sequence
   const runtime = window.chrome?.runtime
   let installed = false
   if (runtime?.sendMessage) {
@@ -17,6 +19,7 @@ async function detect() {
       // Missing, disabled or blocked extensions leave the install link available.
     }
   }
+  if (request !== sequence) return
   button.hidden = installed
   document.getElementById('installed').hidden = !installed
 }

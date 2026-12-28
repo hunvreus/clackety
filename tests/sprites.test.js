@@ -83,3 +83,29 @@ test('split presses and releases retain the original stereo PCM between fades', 
     }
   }
 })
+
+test('recorded mouse packs start promptly and have distinct, level-matched presses and releases', async () => {
+  for (const id of ['soft', 'crisp', 'classic', 'tactile']) {
+    const { default: { data, sampleRate, keys } } = await import('../dist/generated/' + id + '.js')
+    const raw = execFileSync('ffmpeg', ['-v', 'error', '-i', '-', '-f', 's16le', '-'],
+      { input: Buffer.from(data, 'base64') })
+    for (const button of ['Left', 'Right']) {
+      const { down, up } = keys[button]
+      assert.equal(down.length, id === 'crisp' ? 2 : 1)
+      assert.equal(up.length, down.length)
+      const seen = new Set()
+      for (const [offset, length] of [...down, ...up]) {
+        const bytes = raw.subarray(offset * 2, (offset + length) * 2)
+        assert.equal(bytes.length, length * 2)
+        seen.add(bytes.toString('base64'))
+        const samples = new Int16Array(bytes.buffer, bytes.byteOffset, length)
+        const peak = samples.reduce((a, b) => Math.max(a, Math.abs(b)), 0)
+        const energy = Math.sqrt(samples.reduce((a, b) => a + b * b, 0) / sampleRate)
+        assert.ok(peak > 0 && peak < 25000, id)
+        assert.ok(energy > 240 && energy < 350, id + ' energy ' + energy)
+        assert.ok(samples.findIndex(x => Math.abs(x) > peak * 0.08) < sampleRate * 0.002, id)
+      }
+      assert.equal(seen.size, down.length + up.length)
+    }
+  }
+})

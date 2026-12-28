@@ -1,3 +1,6 @@
+import { mousePacks } from '../assets/mouse-packs.js'
+import { keyCode } from '../assets/key-code.js'
+import { recordedClick } from './clicks.js'
 import { fileURLToPath } from 'node:url'
 import { execFileSync } from 'node:child_process'
 import { rmSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
@@ -6,41 +9,6 @@ import { unzipSync } from 'fflate'
 process.chdir(fileURLToPath(new URL('../', import.meta.url)))
 
 const loaders = []
-const aliases = {
-  default: 'default',
-  del: 'Backspace',
-  esc: 'Escape',
-  ctrlLeft: 'ControlLeft',
-  optionLeft: 'AltLeft',
-  optionRight: 'AltRight',
-  command: 'MetaLeft',
-  arrLeft: 'ArrowLeft',
-  arrRight: 'ArrowRight',
-  arrDown: 'ArrowDown',
-  arrUp: 'ArrowUp',
-  pgUp: 'PageUp',
-  pgDn: 'PageDown',
-  '*': 'NumpadMultiply',
-  '+': 'NumpadAdd',
-  '/': 'Slash',
-  '-': 'Minus',
-  '=': 'Equal',
-  '[': 'BracketLeft',
-  ']': 'BracketRight',
-  ';': 'Semicolon',
-  "'": 'Quote',
-  ',': 'Comma',
-  '.': 'Period',
-  '\\': 'Backslash',
-  '`': 'Backquote',
-}
-
-function keyCode(key) {
-  if (/^[a-z]$/.test(key)) return 'Key' + key.toUpperCase()
-  if (/^\d$/.test(key)) return 'Digit' + key
-  return aliases[key] ?? key[0].toUpperCase() + key.slice(1)
-}
-
 function pcm(wav, sampleRate, channels) {
   let data = 12
   while (data + 8 <= wav.length && wav.toString('ascii', data, data + 4) !== 'data') {
@@ -122,21 +90,22 @@ function trim(raw, channels, sampleRate, split) {
 }
 
 rmSync('src/generated', { recursive: true, force: true })
-if (!process.argv.includes('--check')) rmSync('dist', { recursive: true, force: true })
 mkdirSync('src/generated', { recursive: true })
 for (const file of readdirSync('packs')
   .filter((name) => name.endsWith('.zip'))
-  .sort()) {
+  .sort().concat('orochi.zip')) {
   const id = file.slice(0, -4)
-  const files = unzipSync(readFileSync('packs/' + file))
+  const mouse = id === 'orochi'
+  const files = unzipSync(readFileSync((mouse ? 'assets/' : 'packs/') + file))
   const { sounds, license, metadata } = JSON.parse(new TextDecoder().decode(files['config.json']))
-  const approved =
-    id === 'quirky-quack'
+  const approved = mouse
+    ? license.type === 'CC0' && metadata.author === 'Sadiquecat'
+    : id === 'quirky-quack'
       ? license.type === 'Pixabay Content License' && metadata.author === 'Clackety'
       : license.type === 'MIT' && ['tplai', 'mechvibes', 'webdevcody'].includes(metadata.author)
   if (!approved) throw new Error('Review license and update NOTICE.md for ' + id)
 
-  const header = Buffer.from(files[sounds.default.down[0]])
+  const header = Buffer.from(files[(mouse ? sounds.left : sounds.default).down[0]])
   const sampleRate = header.readUInt32LE(24)
   const channels = header.readUInt16LE(22)
   const frameSize = channels * 2
@@ -207,11 +176,27 @@ for (const file of readdirSync('packs')
   )
   const sprite = { sampleRate, data: bytes.toString('base64'), keys }
   writeFileSync(
-    'src/generated/' + id + '.ts',
-    "import type { Sprite } from '../audio.js'\nconst pack: Sprite = " +
+    mouse ? 'src/orochi.ts' : 'src/generated/' + id + '.ts',
+    "import type { Sprite } from '" + (mouse ? './' : '../') + "audio.js'\nconst pack: Sprite = " +
       JSON.stringify(sprite) +
       '\nexport default pack\n',
   )
-  loaders.push("  '" + id + "': () => import('./generated/" + id + ".js'),")
+  if (!mouse) loaders.push("  '" + id + "': () => import('./generated/" + id + ".js'),")
 }
-writeFileSync('src/catalog.ts', 'export const catalog = {\n' + loaders.join('\n') + '\n}\n')
+const mice = mousePacks.map(({ id }) => {
+  const path = id === 'orochi' ? id : 'generated/' + id
+  return `  '${id}': () => import('./${path}.js'),`
+})
+writeFileSync('src/catalog.ts', 'export const catalog = {\n' + loaders.join('\n') + '\n}\n' +
+  'export const mice = {\n' + mice.join('\n') + '\n}\n')
+
+for (const { id: name } of mousePacks) {
+  if (name === 'orochi') continue
+  const { pcm, keys, sampleRate } = recordedClick(name, file => execFileSync('ffmpeg', ['-v', 'error', '-i', file,
+      '-ar', '48000', '-ac', '1', '-f', 's16le', '-']))
+  const data = execFileSync('ffmpeg', ['-v', 'error', '-f', 's16le', '-ar', String(sampleRate),
+    '-ac', '1', '-i', '-', '-bitexact', '-metadata_header_padding', '0', '-f', 'flac', '-'],
+    { input: pcm }).toString('base64')
+  writeFileSync('src/generated/' + name + '.ts', "import type { Sprite } from '../audio.js'\nexport default " +
+    JSON.stringify({ sampleRate, keys, data }) + ' satisfies Sprite\n')
+}

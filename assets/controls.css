@@ -40,9 +40,8 @@
 :where([data-theme='dark']) .controls select {
   --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 6L8 11L13 6' fill='none' stroke='%23c9c3b9' stroke-width='1.6'/%3E%3C/svg%3E");
 }
-:where([data-theme='dark']) .btn:where(:not(.download, .playing)),
+:where([data-theme='dark']) .btn:where(:not([data-variant='accent'], .playing)),
 :where([data-theme='dark']) .controls select,
-:where([data-theme='dark']) #play:where(:not(.playing)),
 :where([data-theme='dark']) #add {
   --face-paint: var(--charcoal-face);
   --hover-edge: #55534e;
@@ -53,13 +52,12 @@
   --inset: inset 0 -1px #0002;
   border-color: #393834;
 }
-.btn:not(.download, .playing):hover,
+.btn:not([data-variant='accent'], .playing):hover,
 .controls select:hover,
-#play:not(.playing):hover,
 #add:enabled:hover {
   border-color: var(--hover-edge);
 }
-.offer .download, #preview, #play.playing {
+:is(#preview, .listen), #play, .btn[data-variant='accent'] {
   --face-paint: var(--orange-face);
   --lip: #d5551d;
   --rim: #ac3908;
@@ -96,7 +94,7 @@
   cursor: pointer;
   height: 24px;
 }
-#stereo {
+:is(#stereo, .options input) {
   display: grid;
   place-items: center;
   width: 16px;
@@ -106,12 +104,12 @@
   background: var(--well);
   box-shadow: 0 1px 2px #0001;
 }
-#stereo:checked {
+:is(#stereo, .options input):checked {
   background: #ff5916;
   border-color: transparent;
   color: #fffdf8;
 }
-#stereo:checked::after {
+:is(#stereo, .options input):checked::after {
   content: '';
   width: 14px;
   height: 14px;
@@ -119,39 +117,39 @@
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 @media (forced-colors: active) {
-  #stereo {
+  :is(#stereo, .options input) {
     appearance: auto;
   }
-  #stereo:checked::after {
+  :is(#stereo, .options input):checked::after {
     content: none;
   }
 }
-#volume {
+:is(#volume, .sliders input) {
   width: 100%;
   height: 24px;
   appearance: none;
   cursor: pointer;
   background: transparent;
 }
-#volume::-moz-range-track {
+:is(#volume, .sliders input)::-moz-range-track {
   height: 6px;
   border-radius: 3px;
   background: linear-gradient(to right, var(--accent) var(--level, 0%), var(--line) 0);
 }
-#volume::-moz-range-thumb {
+:is(#volume, .sliders input)::-moz-range-thumb {
   width: 16px;
   height: 16px;
   border-radius: 6px;
   background: var(--ivory-face);
   border: 1px solid #c4b9a7;
 }
-#volume::-webkit-slider-runnable-track {
+:is(#volume, .sliders input)::-webkit-slider-runnable-track {
   height: 6px;
   border-radius: 3px;
   background: linear-gradient(to right, var(--accent) var(--level, 0%), var(--line) 0);
   box-shadow: inset 0 1px 2px #0003, 0 1px var(--shine);
 }
-#volume::-webkit-slider-thumb {
+:is(#volume, .sliders input)::-webkit-slider-thumb {
   appearance: none;
   margin-top: -6px;
   width: 18px;
@@ -162,5 +160,37 @@
   box-shadow: inset 0 1px white, 0 1px 2px #0004;
 }
 @media (forced-colors: active) {
-  #volume { appearance: auto; }
+  :is(#volume, .sliders input) { appearance: auto; }
+}
+
+/* A small latching switch for binary preferences. */
+:where(.row, .setting) input[role="switch"] {
+  flex: none;
+  width: 34px;
+  height: 20px;
+  margin: 0;
+  padding: 2px;
+  appearance: none;
+  cursor: pointer;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--ink) 30%, var(--paper));
+  box-shadow: inset 0 1px 2px #0002;
+}
+:where(.row, .setting) input[role="switch"]::before {
+  content: "";
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--ivory-face);
+  box-shadow: 0 1px 2px #0004;
+}
+:where(.row, .setting) input[role="switch"]:checked { background: var(--accent); }
+:where(.row, .setting) input[role="switch"]:checked::before { transform: translateX(14px); }
+@media (prefers-reduced-motion: no-preference) {
+  :where(.row, .setting) input[role="switch"]::before { transition: transform 130ms ease-out; }
+}
+@media (forced-colors: active) {
+  :where(.row, .setting) input[role="switch"] { appearance: auto; }
+  :where(.row, .setting) input[role="switch"]::before { display: none; }
 }

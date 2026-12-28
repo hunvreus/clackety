@@ -1,9 +1,12 @@
+import { binaryCatalog } from './audio-assets.js'
 import { fileURLToPath } from 'node:url'
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { Resvg } from '@resvg/resvg-js'
 import { zipSync } from 'fflate'
 import { switches } from '../dist/index.js'
 import { label } from './switch-label.js'
+import { buildOptions } from './options.js'
+import { dirname } from 'node:path'
 import { inlineIcons } from './icons.js'
 
 process.chdir(fileURLToPath(new URL('../', import.meta.url)))
@@ -12,14 +15,20 @@ const files = { 'sample.js': readFileSync('assets/sample.js') }
 for (const file of readdirSync('extension/src')) {
   if (/\.(js|css|html|json)$/.test(file)) files[file] = readFileSync('extension/src/' + file)
 }
+files['worker.js'] = Buffer.from(files['worker.js'].toString().replace('[/* keyboards */]', JSON.stringify(switches)))
 files['popup.css'] = Buffer.concat([readFileSync('assets/controls.css'), files['popup.css']])
 const options = switches.map((id) => `<option value="${id}">${label(id)}</option>`).join('')
 files['popup.html'] = Buffer.from(
   inlineIcons(files['popup.html'].toString()).replace('<!-- switches -->', options),
 )
-for (const name of ['index', 'audio', 'catalog', ...switches.map((id) => 'generated/' + id)]) {
+for (const name of ['index', 'audio']) {
   files['engine/' + name + '.js'] = readFileSync('dist/' + name + '.js')
 }
+files['engine/catalog.js'] = Buffer.from(await binaryCatalog((file, bytes) => {
+  files['engine/generated/' + file] = bytes
+  return `new URL('./generated/${file}', import.meta.url).href`
+}))
+await buildOptions(files, options)
 const mark = readFileSync('assets/mark.svg', 'utf8')
 // Desaturate the same artwork at build time. Keep the Return legend white.
 const inactive = mark.replace(/#[0-9a-f]{6}/gi, (hex) => {
@@ -45,5 +54,10 @@ for (const name of ['NOTICE.md', 'LICENSE']) files[name] = readFileSync(name)
 
 rmSync('extension/dist', { recursive: true, force: true })
 mkdirSync('extension/dist/engine/generated', { recursive: true })
-for (const [name, data] of Object.entries(files)) writeFileSync('extension/dist/' + name, data)
-writeFileSync('extension/clackety.zip', zipSync(files, { level: 6 }))
+for (const [name, data] of Object.entries(files)) {
+  mkdirSync(dirname('extension/dist/' + name), { recursive: true })
+  writeFileSync('extension/dist/' + name, data)
+}
+// Give both archives the same stable file order, independent of filesystem order.
+const sorted = Object.fromEntries(Object.keys(files).sort().map(name => [name, files[name]]))
+writeFileSync('extension/clackety.zip', zipSync(sorted, { level: 6, mtime: new Date(1980, 0, 1) }))

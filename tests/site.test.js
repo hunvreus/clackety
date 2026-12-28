@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
 import { switches } from 'clackety'
-import assets from '../site/assets.js'
+import assets, { macUrl } from '../site/assets.js'
 import metadata from '../site/metadata.js'
 import worker from '../site/worker.js'
 
@@ -28,26 +29,78 @@ test('static page exposes each switch, consistent metadata and Markdown', () => 
   assert.equal(meta['og:image'], meta['twitter:image'])
   assert.equal(meta['og:description'], meta.description)
   const data = JSON.parse(tags.find((t) => t.attrs.type === 'application/ld+json').children)
-  assert.equal(data.targetProduct.installUrl, 'https://chromewebstore.google.com/detail/clackety/higdnmjaknpgbkddkpfcigmnphhgoajc')
+  assert.equal(data.targetProduct[0].downloadUrl, macUrl)
+  assert.equal(data.targetProduct[1].installUrl, 'https://chromewebstore.google.com/detail/clackety/higdnmjaknpgbkddkpfcigmnphhgoajc')
   assert.equal(data.name, 'Clackety')
   assert.equal(data.url, tags.find((t) => t.attrs.rel === 'canonical').attrs.href)
   assert.equal(data.image, meta['og:image'])
   const files = new Map()
   plugin.generateBundle.call({ emitFile: ({ fileName, source }) => files.set(fileName, source) })
   assert.match(files.get('clackety.md'), /npm install clackety/)
+  for (const file of ['clackety.md', 'llms.txt']) {
+    assert.doesNotMatch(files.get(file), /#customize|Use in Chrome|web editor|coming soon|upcoming/i)
+    assert.match(files.get(file), /clackety\.dev\/#mac/)
+  }
   for (const id of switches) assert.ok(files.get('clackety.md').includes('`' + id + '`'))
 })
 
-test('homepage serves Markdown only when explicitly preferred', async () => {
+test('the guide, agent skill and public pages are discoverable from the release site', () => {
+  const plugin = metadata()
+  const files = new Map()
+  plugin.generateBundle.call({ emitFile: ({ fileName, source }) => files.set(fileName, source) })
+  const { tags } = plugin.transformIndexHtml('')
+  const origin = 'https://clackety.dev/'
+  assert.equal(tags.find(t => t.attrs.rel === 'describedby').attrs.href, origin + 'llms.txt')
+  assert.equal(files.get('llms-full.txt'), files.get('clackety.md'))
+  assert.equal(files.get('privacy.md'), readFileSync('PRIVACY.md', 'utf8'))
+  const index = '.well-known/agent-skills/index.json'
+  const { skills: [skill] } = JSON.parse(files.get(index))
+  assert.equal(skill.url, origin + '.well-known/agent-skills/clackety/SKILL.md')
+  const content = files.get(new URL(skill.url).pathname.slice(1))
+  assert.equal(content, readFileSync('skills/clackety/SKILL.md', 'utf8'))
+  assert.ok(content.startsWith(`---\nname: ${skill.name}\ndescription: ${skill.description}\n`))
+  assert.equal(skill.digest, 'sha256:' + createHash('sha256').update(content).digest('hex'))
+  for (const path of [index, 'llms-full.txt']) {
+    assert.ok(files.get('robots.txt').includes(origin + path))
+    assert.ok(files.get('llms.txt').includes(origin + path))
+  }
+  for (const path of ['', 'privacy']) assert.ok(files.get('sitemap.xml').includes(`<loc>${origin}${path}</loc>`))
+  const security = readFileSync('site/public/.well-known/security.txt', 'utf8')
+  assert.match(security, /^Contact: (mailto:|https:\/\/)\S+$/m)
+  assert.ok(security.includes('Canonical: ' + origin + '.well-known/security.txt'))
+  assert.ok(Date.parse(security.match(/^Expires: (.+)$/m)[1]) > Date.now(), 'Review and renew security.txt')
+})
+
+test('the dev server exposes the same guide, skill and privacy links as the built site', () => {
+  let handle
+  metadata().configureServer({ middlewares: { use(fn) { handle = fn } } })
+  function serve(url, accept = '*/*') {
+    const request = { method: 'GET', url, headers: { accept } }
+    const response = { setHeader(name, value) { this[name] = value }, end(body) { this.body = body } }
+    handle(request, response, () => { response.fallback = request.url })
+    return response
+  }
+  assert.equal(serve('/privacy?source=store').fallback, '/privacy.html?source=store')
+  assert.equal(serve('/privacy', 'text/markdown').body, serve('/privacy.md').body)
+  assert.equal(serve('/').fallback, '/')
+  assert.equal(serve('/', 'text/markdown').body, serve('/llms-full.txt').body)
+  const index = JSON.parse(serve('/.well-known/agent-skills/index.json').body)
+  assert.match(serve(new URL(index.skills[0].url).pathname)['Content-Type'], /^text\/markdown/)
+  assert.match(serve('/llms.txt')['Content-Type'], /^text\/plain/)
+})
+
+test('the homepage and privacy policy serve Markdown only when explicitly preferred', async () => {
   const ASSETS = { fetch: (request) => new Response(new URL(request.url).pathname) }
-  for (const [accept, path] of [
-    ['*/*', '/'],
-    ['text/html,text/markdown;q=0.5', '/'],
-    ['text/markdown;q=0', '/'],
-    ['text/markdown', '/clackety.md'],
+  for (const [url, accept, path] of [
+    ['/', '*/*', '/'],
+    ['/', 'text/html,text/markdown;q=0.5', '/'],
+    ['/', 'text/markdown;q=0', '/'],
+    ['/', 'text/markdown', '/clackety.md'],
+    ['/privacy', 'text/html', '/privacy'],
+    ['/privacy', 'text/markdown', '/privacy.md'],
   ]) {
     const response = await worker.fetch(
-      new Request('https://example.org/', { headers: { accept } }),
+      new Request('https://example.org' + url, { headers: { accept } }),
       { ASSETS },
     )
     assert.equal(await response.text(), path)
@@ -59,7 +112,8 @@ test('website serves the packaged extension and uses icons for theme, cycling an
   const plugin = assets()
   const html = plugin.transformIndexHtml(readFileSync('site/index.html', 'utf8'))
   assert.doesNotMatch(html, /<!-- icon:/)
-  assert.equal(html.match(/<svg /g).length, 10)
+  for (const id of ['prev', 'next', 'speaker', 'theme'])
+    assert.match(html, new RegExp('id="' + id + '"[^>]*>\\s*<svg'))
   assert.match(html, /id="speaker"[^>]*aria-controls="volume-panel"/)
   assert.match(html, /type="range" id="volume"[^>]*max="200" value="55"/)
   const panel = html.match(/<div class="mix" id="volume-panel"[^>]*inert>([\s\S]*?)<\/div>/)[1]
@@ -70,9 +124,10 @@ test('website serves the packaged extension and uses icons for theme, cycling an
   assert.match(html, /id="prev"[^>]*>\s*<svg/)
   assert.match(html, /id="next"[^>]*>\s*<svg/)
   assert.equal(html.match(/class="copy"[^>]*>\s*<svg/g).length, 2)
-  assert.doesNotMatch(html, /<a [^>]*>\s*<svg/)
+  assert.equal(html.match(/<a class="btn download"[^>]*>\s*<svg/g).length, 2)
   const files = new Map()
   plugin.generateBundle.call({ emitFile: ({ fileName, source }) => files.set(fileName, source) })
+  assert.ok(![...files.keys()].some(name => /Clackety(-local)?\.zip/i.test(name)))
   assert.ok(files.get('clackety-chrome.zip').equals(readFileSync('extension/store/upload/clackety.zip')))
   assert.deepEqual(files.get('mark.svg'), readFileSync('assets/mark.svg'))
   const touch = files.get('apple-touch-icon.png')
@@ -89,8 +144,60 @@ test('the public store link and installation check use the same listing', () => 
   assert.ok(html.includes('data-store-id="higdnmjaknpgbkddkpfcigmnphhgoajc"'))
   assert.doesNotMatch(html, /Load unpacked|Get the preview|Developer mode/)
   assert.ok(assets(id).transformIndexHtml(source).includes('data-store-id="' + id + '"'))
+  assert.doesNotMatch(html, /customize|transfer|editor\.html|edit-panel|import-layout|export-layout|layout-tip/i)
+  assert.doesNotMatch(html, /soon|upcoming|__MAC_URL__|Clackety-local/i)
+  const apps = html.match(/<nav class="apps"[^>]*>([\s\S]*?)<\/nav>/)[1]
+  const header = html.match(/<header>([\s\S]*?)<\/header>/)[1]
+  assert.doesNotMatch(header, /href="#install"|JavaScript library/i)
+  assert.doesNotMatch(apps, /Across apps on macOS|On the sites you choose/i)
+  assert.ok(header.includes('class="seal" href="' + macUrl + '"'))
+  assert.match(header, /<span>New!<\/span>For Mac<strong>Free<\/strong>/)
+  assert.ok(apps.includes('href="' + macUrl + '"'))
+  assert.match(macUrl, /^https:\/\/github\.com\/hunvreus\/clackety\/releases\/download\/mac-v\d+\.\d+\.\d+\/Clackety\.zip$/)
+  assert.match(apps, /id="mac">\s*<a [^>]*data-variant="accent"[^>]*>[\s\S]*?Download for Mac/)
+  assert.match(apps, /id="chrome">\s*<a [^>]*data-variant="outline"[^>]*>[\s\S]*?Add to Chrome/)
+  assert.ok(html.indexOf(apps) < html.indexOf('id="install"'))
+  assert.doesNotMatch(readFileSync('site/main.js', 'utf8'), /createEditor|indexedDB|chrome\.storage|import-pack/)
   assert.match(html, /Add to Chrome/)
   assert.doesNotMatch(html, /href="\/clackety-chrome.zip"/)
+})
+
+test('installation detection ignores stale replies and never transfers a keyboard', async t => {
+  const id = 'abcdefghijklmnop'.repeat(2)
+  const elements = {
+    'get-extension': { dataset: { storeId: id } }, installed: {},
+  }
+  const first = Promise.withResolvers()
+  let focus, reply = first.promise
+  const messages = []
+  globalThis.chrome = { runtime: { sendMessage(target, message) {
+    assert.equal(target, id)
+    messages.push(message)
+    return reply
+  } } }
+  globalThis.window = { chrome, addEventListener(type, listener) { if (type === 'focus') focus = listener } }
+  globalThis.location = { origin: 'https://clackety.dev' }
+  globalThis.document = { getElementById: key => elements[key] }
+  t.after(() => {
+    for (const name of ['chrome', 'window', 'location', 'document']) delete globalThis[name]
+  })
+  const { detectInstallation } = await import('../site/extension.js')
+  detectInstallation()
+  reply = { installed: true, editor: true }
+  await focus()
+  first.resolve({ installed: false })
+  await first.promise
+  assert.ok(messages.every(message => message.type === 'clackety:installed'))
+  assert.equal(elements.installed.hidden, false)
+  assert.equal(elements['get-extension'].hidden, true)
+  reply = { installed: false }
+  await focus()
+  assert.equal(elements.installed.hidden, true)
+  assert.equal(elements['get-extension'].hidden, false)
+  reply = { installed: true }
+  await focus()
+  assert.equal(elements.installed.hidden, false)
+  assert.equal(elements['get-extension'].hidden, true)
 })
 
 test('old site and www redirect to the canonical HTTPS domain with path and query intact', async () => {
@@ -101,7 +208,7 @@ test('old site and www redirect to the canonical HTTPS domain with path and quer
       assert.equal(response.headers.get('location'), 'https://clackety.dev' + path)
     }
   }
-  const request = new Request('https://clackety.dev/privacy')
+  const request = new Request('https://clackety.dev/.well-known/agent-skills/index.json')
   const asset = new Response('Privacy')
   assert.equal(await worker.fetch(request, { ASSETS: { fetch: () => asset } }), asset)
 })

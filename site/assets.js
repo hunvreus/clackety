@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
-import { readFileSync } from 'node:fs'
+import { createReadStream, existsSync, readFileSync } from 'node:fs'
 
 import { Resvg } from '@resvg/resvg-js'
 import { inlineIcons } from '../scripts/icons.js'
@@ -38,6 +38,12 @@ function localId(server) {
   })
 }
 
+// Public builds link only to the notarized release. The development archive stays local.
+const localMac = new URL('../desktop/dist/Clackety-local.zip', import.meta.url)
+const version = readFileSync(new URL('../desktop/Info.plist', import.meta.url), 'utf8')
+  .match(/<key>CFBundleShortVersionString<\/key>\s*<string>([\d.]+)<\/string>/)[1]
+export const macUrl = `https://github.com/hunvreus/clackety/releases/download/mac-v${version}/Clackety.zip`
+
 export const listingId = process.env.CLACKETY_STORE_ID || 'higdnmjaknpgbkddkpfcigmnphhgoajc'
 
 export function storeUrl(id = listingId) {
@@ -49,12 +55,20 @@ export default function assets(storeId = listingId) {
   const url = storeUrl(storeId)
   return {
     name: 'clackety-assets',
-    transformIndexHtml(html) {
-      return inlineIcons(html.replace('__STORE_URL__', url).replace('__STORE_ID__', storeId))
+    transformIndexHtml(html, context) {
+      const mac = context?.server && existsSync(localMac) ? '/Clackety.zip' : macUrl
+      return inlineIcons(html.replaceAll('__MAC_URL__', mac)
+        .replace('__STORE_URL__', url).replace('__STORE_ID__', storeId))
     },
     configurePreviewServer: localId,
     configureServer(server) {
       localId(server)
+      server.middlewares.use('/Clackety.zip', (_req, res, next) => {
+        if (!existsSync(localMac)) return next()
+        res.setHeader('Content-Type', 'application/zip')
+        res.setHeader('Content-Disposition', 'attachment; filename="Clackety.zip"')
+        createReadStream(localMac).on('error', next).pipe(res)
+      })
       for (const [fileName, [, type]] of Object.entries(files)) {
         server.middlewares.use('/' + fileName, (_req, res) => {
           res.setHeader('Content-Type', type)

@@ -36,6 +36,7 @@
 }
 body {
   width: min(92%, 940px);
+  --faint: color-mix(in srgb, var(--foreground) 72%, var(--background));
   margin: auto;
 }
 button,
@@ -94,11 +95,18 @@ header {
   }
 }
 .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.22em;
   margin-right: auto;
   font:
     40px/1 'Instrument Serif',
     serif;
   letter-spacing: -0.045em;
+}
+.brand img {
+  width: 0.82em;
+  height: 0.82em;
 }
 .mast a:hover,
 .mast a:focus-visible {
@@ -106,23 +114,24 @@ header {
 }
 .pitch {
   position: relative;
-  margin: clamp(26px, 4vh, 58px) 0 34px;
+  margin: clamp(26px, 4vh, 58px) 0 24px;
 }
 h1,
-h2,
-h3 {
+h2 {
   font:
     400 clamp(62px, min(9vw, 11.3vh), 96px) / 0.91 'Instrument Serif',
     serif;
   letter-spacing: -0.038em;
+}
+.pitch p span {
+  white-space: nowrap;
 }
 h1 i,
 h2 i {
   font-style: italic;
 }
 header p,
-.feature p,
-.manual ol {
+.feature p {
   font:
     400 21px/1.25 'EB Garamond',
     Georgia,
@@ -198,7 +207,6 @@ header p {
   font:
     bold clamp(13px, 1.8vw, 18px) / 1 'Source Sans 3',
     sans-serif;
-  transition: transform 0.16s;
 }
 .seal span {
   font:
@@ -219,6 +227,67 @@ header p {
 .seal:is(:hover, :focus-visible) {
   transform: rotate(4deg) scale(1.05);
   background: #ff743b;
+}
+.seal:focus-visible {
+  text-decoration: underline;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .seal { transition: transform 160ms ease-out; }
+}
+.apps {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: min(100%, 452px);
+  gap: clamp(8px, 3vw, 16px);
+  margin: 0 auto clamp(18px, 3.5svh, 40px);
+}
+.apps > div {
+  display: grid;
+  scroll-margin-top: 45svh;
+}
+.apps .download,
+#installed:not([hidden]) {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  height: clamp(44px, 6svh, 50px);
+  gap: .5em;
+  padding: 0;
+  font-size: clamp(13px, 4vw, 18px);
+  font-weight: 600;
+}
+.apps [data-variant='accent']:hover {
+  filter: brightness(1.06);
+}
+.apps svg {
+  width: 1.1em;
+  height: 1.1em;
+}
+.apps .download svg {
+  fill: currentColor;
+  stroke: none;
+}
+#installed {
+  border: 1px solid var(--input);
+  border-radius: 7px;
+  background: var(--muted);
+}
+#installed svg {
+  stroke-width: 2.5;
+}
+.apps [hidden] {
+  display: none;
+}
+.demo {
+  display: flex;
+  flex-direction: column;
+}
+.demo .board {
+  order: -1;
+}
+.demo .controls {
+  margin: max(28px, 6.2cqw) auto 0;
+  width: 100%;
 }
 .tester {
   container-type: inline-size;
@@ -312,7 +381,7 @@ header p {
   overflow: hidden;
   background: #392b1e;
   box-shadow: 0 0.22cqw 0.34cqw #130b04;
-  touch-action: none;
+  touch-action: pan-y;
   contain: paint;
 }
 .key:focus-visible {
@@ -392,6 +461,8 @@ header p {
   height: 2.35cqw;
 }
 .accent .face svg {
+  stroke-linecap: round;
+  stroke-linejoin: round;
   width: 2.7cqw;
   height: 2.7cqw;
 }
@@ -423,13 +494,15 @@ header p {
 .hint {
   text-align: center;
   color: #625b50;
-  margin: 56px auto 16px;
+  margin: 18px auto 0;
   font-size: 15px;
 }
 .controls {
   display: flex;
   align-items: center;
   justify-content: center;
+  margin-bottom: max(14px, 2.3cqw);
+  z-index: 3;
   gap: 8px;
   position: relative;
 }
@@ -497,7 +570,7 @@ header p {
   bottom: calc(100% + 10px);
 }
 .playback {
-  width: 362px;
+  width: min(364px, calc(100% - 100px));
   min-width: 0;
   display: flex;
   align-items: center;
@@ -527,13 +600,13 @@ header p {
 select[aria-busy] {
   cursor: progress;
 }
-#preview {
+:is(#preview, .listen, .btn[data-variant='accent']) {
   flex: none;
   color: #291707;
   border-color: var(--lip);
   transition: none;
 }
-#preview.playing {
+:is(#preview, .listen).playing {
   --depth: 0px;
   translate: 0 1px;
   --inset: inset 0 2px 4px #69210042;
@@ -544,33 +617,28 @@ select[aria-busy] {
 .button-group .btn:last-child {
   border-radius: 0 7px 7px 0;
 }
-#preview::before {
+:is(#preview, .listen)::before {
   content: '';
   width: 10px;
   height: 10px;
   background: currentColor;
 }
-#preview:not(.playing)::before {
+:is(#preview, .listen):not(.playing)::before {
   height: 12px;
   margin-left: 2px;
   clip-path: polygon(0 0, 100% 50%, 0 100%);
 }
-.offer .download {
-  background-color: #f25b1e;
-  border-color: #bc440e;
-  color: #22170c;
-  font-weight: 600;
-}
 output {
   position: absolute;
   top: calc(100% + 8px);
+  padding-inline: 8px;
+  background: var(--background);
+  border-radius: 6px;
   font-size: 14px;
   color: #9a3106;
 }
-#chrome {
-  margin-top: clamp(50px, 8vh, 88px);
-}
 .feature {
+  margin-top: clamp(36px, 6svh, 70px);
   scroll-margin-top: 20px;
   padding: 44px 0;
   border-top: var(--rule);
@@ -587,48 +655,28 @@ output {
   margin: 22px auto;
   text-wrap: balance;
 }
-.offer .download:hover {
-  filter: brightness(1.04);
-}
 .manual {
   border-left: 1px solid var(--input);
   padding: 6px 0 6px 9%;
   min-width: 0;
 }
-h3 {
-  font-size: 38px;
-  line-height: 1;
-}
-.manual ol {
-  list-style: decimal;
-  padding-left: 1.1em;
-  font-size: 19px;
-}
-.manual li {
-  padding-left: 4px;
-  margin-bottom: 10px;
-}
 .manual p {
   font-size: 17px;
-  border-top: 1px solid var(--input);
-  padding-top: 14px;
+  margin-top: 12px;
   color: #544b3e;
-}
-#chrome b {
-  font:
-    600 0.9em 'Source Sans 3',
-    sans-serif;
 }
 h2 {
   font-size: clamp(60px, 6vw, 84px);
 }
 .snippet {
   position: relative;
-  margin-top: 16px;
   padding: 12px 12px 12px 14px;
   background: #f1eadc;
   border: 1px solid #dacfb9;
   border-radius: 8px;
+}
+.snippet + .snippet {
+  margin-top: 12px;
 }
 pre {
   overflow-x: auto;
@@ -732,7 +780,7 @@ footer a:is(:hover, :focus-visible) {
   .pitch {
     margin: 26px 0;
   }
-  h1 {
+  .pitch h1 {
     font-size: 11.3vw;
     padding-right: 18vw;
   }
@@ -751,7 +799,7 @@ footer a:is(:hover, :focus-visible) {
     padding-top: 3px;
   }
   header p {
-    max-width: 32ch;
+    text-wrap: balance;
     margin: 18px auto 0;
   }
   .feature {
@@ -763,9 +811,6 @@ footer a:is(:hover, :focus-visible) {
     padding: 0;
     max-width: 440px;
     border: none;
-  }
-  .manual h3 {
-    font-size: 32px;
   }
 
   .board .key {
@@ -781,9 +826,6 @@ footer a:is(:hover, :focus-visible) {
   .board .face svg {
     width: 3.1cqw;
     height: 3.1cqw;
-  }
-  .hint {
-    margin: 32px auto 14px;
   }
 }
 @media (max-width: 460px) {
@@ -814,7 +856,7 @@ footer a:is(:hover, :focus-visible) {
     bottom: 8px;
   }
   .playback {
-    width: 270px;
+    width: auto;
   }
   .controls .button-group {
     display: none;
@@ -872,7 +914,7 @@ footer a:is(:hover, :focus-visible) {
     color: var(--foreground);
   }
   #install .offer .btn,
-  .btn:not(.download),
+  .btn:not([data-variant='accent']),
   .controls select {
     color: var(--foreground);
   }
@@ -933,13 +975,13 @@ footer a:is(:hover, :focus-visible) {
 
 }
 
-#chrome [hidden] {
-  display: none;
+@media (max-width: 560px) {
+  .controls select { font-size: 14px; padding-left: 9px; padding-right: 26px; background-position: right 7px center, center; }
+  .controls, .audio-controls { gap: 6px; }
+  .volume-control { position: static; }
+  #volume-panel { inset-inline: 0; width: min(344px, 100%); margin-inline: auto; }
 }
-#installed:not([hidden]) {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-weight: 600;
-  height: 42px;
+@media (min-width: 746px) and (max-height: 800px) {
+  .apps { margin-bottom: 18px; }
+  .demo .controls { margin-top: 5.5cqw; }
 }

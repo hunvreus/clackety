@@ -9,6 +9,14 @@ Clackety uses recordings from [Thock Soundpacks](https://github.com/kamillobinsk
 | Web Dev Cody, [Type Joy](https://github.com/webdevcody/type-joy) | Type Joy (listed as Unknown in Thock) |
 | Freesound Community and Thomas Lai | Quirky Quack |
 
+## Mouse
+
+Razer Orochi V2 left and right clicks by Sadiquecat, [CC0](https://creativecommons.org/publicdomain/zero/1.0/), from [Thock Soundpacks](https://github.com/kamillobinski/thock-soundpacks/tree/main/mouse/razer/sadiquecat/orochi_v2). The original archive is in `assets/orochi.zip`.
+
+Classic click uses [Kenney’s UI clicks](https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks). Middle button uses [Isaiah Odhner’s middle mouse click](https://opengameart.org/content/middle-mouse-click). Both pairs are CC0, sourced from [Tracky Mouse](https://github.com/1j01/tracky-mouse/tree/main/core/audio), mixed to mono, resampled and level adjusted.
+
+Logitech MX 620 uses [HunteR4708’s Mouse Click](https://freesound.org/people/HunteR4708/sounds/256455/). Logitech MX Master 3 uses [olehenriksen’s Computer Mouse Click Sound](https://freesound.org/people/olehenriksen/sounds/771250/). Both recordings are [CC0](https://creativecommons.org/publicdomain/zero/1.0/). The high-quality previews were split into individual presses and releases, trimmed, faded, converted to mono at 48 kHz and level matched. The Master 3 uses four takes across the two buttons.
+
 ## Quirky Quack
 
 Clackety mixes different pitches of Freesound Community’s Quack (Thock pack `5e02cd62-f79b-43c4-8899-78bbb630a81d`) with NovelKeys Cream key strikes and releases from kbsim. Only the keyboard arrangement is included. The underlying quack is subject to the [Pixabay Content License](https://pixabay.com/service/terms/) and is excluded from the MIT grant. Do not redistribute the quack as a standalone sample.

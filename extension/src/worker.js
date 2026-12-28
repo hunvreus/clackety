@@ -1,5 +1,6 @@
+import { updateSettings } from './settings.js'
 import { updateToolbar } from './toolbar.js'
-import { all, preferences, patterns, siteFor } from './rules.js'
+import { all, asleep, preferences, patterns, siteFor } from './rules.js'
 
 // The popup and onAdded can both report the same approval.
 let grants = Promise.resolve()
@@ -15,12 +16,11 @@ async function saveGrant(site) {
   const origins = site === null ? all : [site + '/*']
   if (!(await chrome.permissions.contains({ origins }))) return
 
-  const settings = preferences((await chrome.storage.local.get('settings')).settings)
-  if (site === null ? settings.everywhere : settings.sites.includes(site)) return settings
-  if (site === null) settings.everywhere = true
-  else settings.sites.push(site)
-  await chrome.storage.local.set({ settings })
-  return settings
+  return updateSettings(settings => {
+    if (site === null ? settings.everywhere : settings.sites.includes(site)) return false
+    if (site === null) settings.everywhere = true
+    else settings.sites.push(site)
+  })
 }
 
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
@@ -34,17 +34,22 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
 
 const id = 'clackety'
 async function sync() {
-  const settings = preferences((await chrome.storage.local.get('settings')).settings)
-  const matches = []
-  for (const pattern of patterns(settings)) {
-    if (await chrome.permissions.contains({ origins: [pattern] })) matches.push(pattern)
-  }
+  const { settings, grants } = await chrome.storage.local.get(['settings', 'grants'])
+  const requested = patterns(preferences(settings))
+  const allowed = await Promise.all(requested.map(pattern => chrome.permissions.contains({ origins: [pattern] })))
+  const matches = requested.filter((_, index) => allowed[index])
+  // Unregistering a script alone does not silence already-open documents.
+  // Keep the saved site list intact for the Restore site access action.
+  if (JSON.stringify(matches) !== JSON.stringify(grants)) await chrome.storage.local.set({ grants: matches })
   const [registered] = await chrome.scripting.getRegisteredContentScripts({ ids: [id] })
   if (!matches.length) {
     if (registered) await chrome.scripting.unregisterContentScripts({ ids: [id] })
     return
   }
-  const spec = { id, matches, js: ['content.js'], runAt: 'document_start' }
+  const spec = { id, matches, js: ['content.js'], runAt: 'document_start', allFrames: true }
+  // Chrome 119 added origin matching for about:blank and srcdoc editors.
+  if (Number(globalThis.navigator?.userAgent?.match(/Chrome\/(\d+)/)?.[1]) >= 119)
+    spec.matchOriginAsFallback = true
   if (registered) await chrome.scripting.updateContentScripts([spec])
   else await chrome.scripting.registerContentScripts([spec])
   // Registration applies on navigation. Attach to existing permitted tabs too.
@@ -52,7 +57,7 @@ async function sync() {
   await Promise.allSettled(
     tabs
       .filter((tab) => !tab.discarded)
-      .map((tab) => chrome.scripting.executeScript({ target: { tabId: tab.id }, files: spec.js })),
+      .map((tab) => chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, files: spec.js })),
   )
 }
 
@@ -66,7 +71,18 @@ chrome.tabs.onUpdated.addListener((tabId, change, tab) => {
   if (tab.active && (change.status || change.url)) updateToolbar(tabId)
 })
 chrome.runtime.onInstalled.addListener(refresh)
-chrome.runtime.onStartup.addListener(refresh)
+// Audio checks the deadline locally even if the worker or its alarm wakes late.
+function scheduleWake(settings) {
+  if (asleep(settings)) chrome.alarms.create('wake', { when: settings.sleepUntil })
+  else void chrome.alarms.clear('wake')
+}
+chrome.alarms.onAlarm.addListener(alarm => {
+  if (alarm.name === 'wake') updateToolbar()
+})
+chrome.runtime.onStartup.addListener(async () => {
+  refresh()
+  scheduleWake(preferences((await chrome.storage.local.get('settings')).settings))
+})
 // Recover only explicit popup choices, including across worker restarts.
 chrome.permissions.onAdded.addListener(async ({ origins = [] }) => {
   refresh()
@@ -89,20 +105,28 @@ chrome.storage.local.onChanged.addListener(({ settings }) => {
   if (!settings) return
   const before = preferences(settings.oldValue)
   const after = preferences(settings.newValue)
+  if (before.sleepUntil !== after.sleepUntil) scheduleWake(after)
   if (JSON.stringify(patterns(before)) !== JSON.stringify(patterns(after))) refresh()
-  else if (before.paused !== after.paused) updateToolbar()
+  else if (before.paused !== after.paused || before.sleepUntil !== after.sleepUntil) updateToolbar()
 })
-chrome.commands.onCommand.addListener(async (command) => {
-  if (command !== 'toggle') return
-  const settings = preferences((await chrome.storage.local.get('settings')).settings)
-  await chrome.storage.local.set({ settings: { ...settings, paused: !settings.paused } })
-})
+chrome.commands.onCommand.addListener(command => updateSettings(settings => {
+  if (command === 'toggle') {
+    settings.paused = !asleep(settings) && !settings.paused
+    delete settings.sleepUntil
+  } else if (command === 'mouse') settings.mix = { ...settings.mix, mouse: !settings.mix?.mouse }
+  else if (command === 'next' || command === 'previous') {
+    const switches = [/* keyboards */]
+    const voices = settings.importName ? [...switches, 'imported'] : switches
+    const index = voices.indexOf(settings.voice)
+    settings.voice = voices[(index + (command === 'next' ? 1 : -1) + voices.length) % voices.length]
+  } else return false
+}))
 
-// The product page can check installation without reading any settings.
+// The site can check installation, without reading or writing preferences.
 chrome.runtime.onMessageExternal.addListener((message, sender, reply) => {
-  if (message?.type !== 'clackety:installed' || sender.frameId !== 0) return
+  if (sender.frameId !== 0) return
   const { matches } = chrome.runtime.getManifest().externally_connectable
-  if (matches.some((match) => match.startsWith('https://') && new URL(match).origin === sender.origin) ||
-      (matches.includes('http://127.0.0.1/*') && sender.origin === 'http://127.0.0.1:5199'))
-    reply({ installed: true })
+  const allowed = matches.some(match => match.startsWith('https://') && new URL(match).origin === sender.origin) ||
+    (matches.includes('http://127.0.0.1/*') && ['http://127.0.0.1:5199', 'http://127.0.0.1:5284'].includes(sender.origin))
+  if (allowed && message?.type === 'clackety:installed') reply({ installed: true })
 })

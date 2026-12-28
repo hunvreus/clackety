@@ -27,9 +27,7 @@
   <body>
     <header>
       <div class="mast">
-        <span class="brand">Clackety</span>
-        <a href="#chrome">Chrome extension</a>
-        <a href="#install">JavaScript</a>
+        <span class="brand"><img src="/mark.svg" width="32" height="32" alt="" />Clackety</span>
         <button id="theme" type="button" aria-label="Dark mode" role="switch">
           <!-- icon:moon -->
           <!-- icon:sun -->
@@ -37,22 +35,29 @@
       </div>
       <div class="pitch">
         <h1>Give your keyboard<br /><i>a little character.</i></h1>
-        <p>
-          Try
-          <!-- count -->
-          mechanical keyboard sounds for Chrome and the web.
-        </p>
-        <a class="seal" href="#chrome" aria-label="New! Get the free Chrome extension">
-          <span>New!</span>For Chrome<strong>Free</strong>
+        <p><span>Mechanical keyboard sounds,</span> wherever you type.</p>
+        <a class="seal" href="__MAC_URL__" aria-label="New! Download the free Mac app">
+          <span>New!</span>For Mac<strong>Free</strong>
         </a>
       </div>
+      <nav class="apps" aria-label="Get Clackety">
+        <div id="mac">
+          <a class="btn download" data-variant="accent" href="__MAC_URL__">
+            <!-- icon:apple -->Download for Mac
+          </a>
+        </div>
+        <div id="chrome">
+          <a class="btn download" data-variant="outline" id="get-extension" href="__STORE_URL__"
+             data-store-id="__STORE_ID__" target="_blank" rel="noopener">
+            <!-- icon:chrome -->Add to Chrome
+          </a>
+          <span id="installed" hidden><!-- icon:check -->Added to Chrome</span>
+        </div>
+      </nav>
     </header>
     <main>
-      <section class="tester" aria-label="Keyboard demo">
-        <div class="board" role="group" aria-label="Interactive keyboard">
-          <div id="keys"></div>
-        </div>
-        <p class="hint">Type anywhere or tap a key to try it.</p>
+      <section class="tester demo" aria-label="Keyboard">
+        <!-- keyboard-start -->
         <div class="controls">
           <div class="playback">
             <div class="button-group">
@@ -63,7 +68,7 @@
                 <!-- icon:right -->
               </button>
             </div>
-            <select class="select" id="switch" aria-label="Keyboard switch">
+            <select class="select" id="switch" aria-label="Keyboard sound">
               <!-- switches -->
             </select>
           </div>
@@ -83,42 +88,21 @@
           </div>
           <output role="status"></output>
         </div>
-      </section>
-      <section class="feature" id="chrome">
-        <div class="offer">
-          <h2>Now playing<br /><i>in Chrome.</i></h2>
-          <p>
-            Hear every keystroke in your notes and email. Leave the rest of the web quiet.
-          </p>
-          <a class="btn download" id="get-extension" href="__STORE_URL__"
-             data-store-id="__STORE_ID__" target="_blank" rel="noopener">Add to Chrome</a>
-          <span id="installed" hidden>Installed in Chrome</span>
+        <div class="board" role="group" aria-label="Interactive keyboard">
+          <div id="keys"></div>
         </div>
-        <div class="manual">
-          <h3>Choose where to play</h3>
-          <ol>
-            <li>Open a website and select <b>Clackety</b> from Chrome’s Extensions menu.</li>
-            <li>Choose a keyboard and press <b>Play</b> to hear it.</li>
-            <li>Choose <b>All sites</b>, or select <b>Some sites</b> and click <b>Add this site</b>. Allow access when Chrome asks.</li>
-          </ol>
-          <p>Sound plays locally. Clackety skips password inputs and never saves what you type.</p>
-        </div>
+        <!-- keyboard-end -->
+        <p class="hint">Type, tap a key or press Play.</p>
       </section>
-      <section class="feature" id="install">
+      <section class="feature" id="install" aria-labelledby="library-title">
         <div class="offer">
-          <h2>Make your<br /><i>app click.</i></h2>
-          <p>
-            Add the same
-            <!-- count -->
-            sounds to your own editor, game or website. Clackety works with JavaScript and
-            TypeScript, with no runtime dependencies.
-          </p>
-          <a class="btn" data-variant="outline" href="https://github.com/hunvreus/clackety#options">
-            Read the docs
+          <h2 id="library-title">Clackety for<br /><i>JavaScript.</i></h2>
+          <p>Choose a keyboard above and copy the code to use it in your site or app. TypeScript types included.</p>
+          <a class="btn" data-variant="outline" href="https://github.com/hunvreus/clackety#quick-start">
+            Read the docs <!-- icon:external -->
           </a>
         </div>
         <div class="manual">
-          <h3>JavaScript quick start</h3>
           <div class="snippet">
             <pre><code>npm install clackety</code></pre>
             <button class="copy" aria-label="Copy install command" title="Copy install command">
@@ -132,7 +116,7 @@
             <pre><code><b>import</b> { clackety } <b>from</b> <em>'clackety'</em>
 
 <b>const</b> keyboard = clackety({
-  switch: <em>'<span id="chosen"><!-- default-switch --></span>'</em>
+  switch: <em id="chosen">'<!-- default-switch -->'</em>
 })
 
 document.querySelector(<em>'button'</em>)
@@ -149,10 +133,7 @@ document.querySelector(<em>'button'</em>)
             </button>
             <span role="status"></span>
           </div>
-          <p>
-            Browsers need a click or tap to start audio. This example uses the first button on your
-            page.
-          </p>
+          <p>Click the first button on your page to enable sound.</p>
         </div>
       </section>
     </main>

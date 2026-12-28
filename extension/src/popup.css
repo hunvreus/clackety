@@ -32,8 +32,9 @@
 }
 body {
   width: 344px;
+  max-width: 100%;
   margin: 0;
-  padding: 16px 18px;
+  padding: 16px 18px 12px;
   font: 13px/1.4 system-ui;
   background: var(--paper);
   color: var(--ink);
@@ -155,12 +156,22 @@ option {
   grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
-.controls label:not(.mix label) {
-  display: block;
-  margin-bottom: 6px;
-  font-weight: 600;
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
+.row select { width: 66%; }
+.controls { font-weight: 550; }
+.controls select { font-weight: 450; }
+.keyboard { margin-top: 6px; }
+.mix:not([hidden]) { grid-template-columns: 31% minmax(0, 1fr) 4.5ch; }
+.mix label { color: inherit; font-weight: inherit; }
+#percent { text-align: right; }
+.site-mode { padding-top: 14px; border-top: 1px solid var(--line); }
 #play {
+  color: #291707;
   display: grid;
   place-items: center;
   flex: 0 0 36px;
@@ -171,7 +182,9 @@ option {
   stroke: none;
 }
 #play.playing {
-  color: #291707;
+  --depth: 0px;
+  translate: 0 1px;
+  --inset: inset 0 2px 4px #69210042;
 }
 #play.playing svg {
   display: none;
@@ -183,7 +196,7 @@ option {
   background: currentColor;
 }
 #sites {
-  margin-top: 17px;
+  margin-top: 10px;
 }
 .list {
   --row-height: 41px;
@@ -195,7 +208,7 @@ option {
   list-style: none;
   margin: 0;
   padding: 0 12px;
-  max-height: calc(4 * var(--row-height));
+  max-height: calc(2.5 * var(--row-height));
   overflow-y: auto;
 }
 #empty {
@@ -256,7 +269,9 @@ li button:is(:hover,:focus-visible) {
 footer {
   color: var(--secondary);
   font-size: 12px;
-  margin-top: 18px;
+  margin-top: 16px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
 }
 button svg {
   fill: none;
@@ -278,3 +293,33 @@ output:not(:empty) {
   padding-top: 10px;
   color: var(--error);
 }
+a, #options {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--secondary);
+  text-decoration: none;
+  font-size: 12px;
+  font-weight: 500;
+  border-radius: 4px;
+}
+a svg, #options svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+#options {
+  background: none;
+  color: var(--ink);
+  border: 0;
+  padding: 0;
+  height: 26px;
+  font-size: 13px;
+  font-weight: 550;
+}
+a:hover, #options:hover { color: var(--hover); }
+#sites:has(#empty:not([hidden])) .list { display: none; }

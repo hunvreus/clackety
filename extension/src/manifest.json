@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Clackety",
-  "version": "0.2.6",
-  "description": "Mechanical keyboard sounds for all sites or just the sites you choose. All 23 sound packs play locally.",
+  "version": "0.3.0",
+  "description": "Mechanical keyboard and optional mouse sounds on sites you choose. All 23 keyboards play locally.",
   "minimum_chrome_version": "102",
   "icons": {
     "16": "icon-16.png",
@@ -16,6 +16,7 @@
     "72": "icon-72.png",
     "128": "icon-128.png"
   },
+  "options_page": "options.html",
   "action": {
     "default_popup": "popup.html",
     "default_title": "Clackety",
@@ -32,18 +33,21 @@
     "service_worker": "worker.js",
     "type": "module"
   },
-  "permissions": ["activeTab", "storage", "scripting"],
+  "permissions": ["activeTab", "storage", "scripting", "alarms"],
   "externally_connectable": {
     "matches": ["https://clackety.dev/*", "http://127.0.0.1/*"]
   },
   "optional_host_permissions": ["https://*/*", "http://*/*"],
   "web_accessible_resources": [
     {
-      "resources": ["engine/*.js", "engine/generated/*.js", "rules.js", "page.js"],
+      "resources": ["engine/*.js", "engine/generated/*.flac", "rules.js", "layout-store.js", "page.js"],
       "matches": ["http://*/*", "https://*/*"]
     }
   ],
   "commands": {
+    "next": { "description": "Next keyboard" },
+    "previous": { "description": "Previous keyboard" },
+    "mouse": { "description": "Toggle mouse sounds" },
     "toggle": {
       "suggested_key": {
         "default": "Alt+Shift+K"

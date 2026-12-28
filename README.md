@@ -4,7 +4,7 @@ Mechanical keyboard sounds for the web. Add press and release sounds to an edito
 a typing game, or a whole page. Works with JavaScript and TypeScript, with no runtime
 dependencies.
 
-[Try the interactive keyboard](https://clackety.dev/) · [Add to Chrome](https://chromewebstore.google.com/detail/clackety/higdnmjaknpgbkddkpfcigmnphhgoajc)
+[Try the keyboard](https://clackety.dev/) · [Clackety for Mac](https://clackety.dev/#mac) · [Add to Chrome](https://chromewebstore.google.com/detail/clackety/higdnmjaknpgbkddkpfcigmnphhgoajc)
 
 The demo follows your system theme until you select light or dark in the header. Your browser remembers the choice.
 
@@ -46,6 +46,16 @@ a keyboard are safe during server rendering. Audio and event methods require a b
 | switch | novelkeys-cream | Built-in switch name or custom SoundPack |
 | volume | 0.5 | Master gain from 0 to 2. Values above 1 boost the sound and soften loud peaks |
 | pitch | 0.01 | Random playback rate variation from 0 to 1, with 0.01 giving ±1% |
+| tone | 0 | Keyboard transposition in semitones, −12 to +12. Also changes sample speed |
+| keyboardVolume | 1 | Keyboard gain, 0 to 2 |
+| releaseVolume | 0.75 | Gain applied to both key and mouse releases, 0 to 2 |
+| mouse | false | Enable mouse press and release sounds |
+| mouseSound | orochi | Click pack, `orochi`, `soft` (MX 620), `crisp` (MX Master 3), `classic` or `tactile` |
+| mouseVolume | 1 | Mouse gain, 0 to 2 |
+| muteModifiers | false | Silence Control, Shift, Alt, Meta and Caps Lock |
+| soften | false | Apply the peak softener even below the boost threshold |
+| ding | false | Add a short bell on Enter or NumpadEnter |
+| muteMedia | false | Suppress new sounds while unmuted audio or video elements play in this document |
 | stereo | 0 | Left/right spread from 0 to 1 using approximate QWERTY positions |
 
 Clackety listens for physical key codes. It ignores repeats, composing keydowns
@@ -58,7 +68,7 @@ import { clackety, switches } from 'clackety'
 
 const keyboard = clackety()
 console.log(switches)                   // All built-in names
-await keyboard.preload()                // Optional, attaches no listeners
+await keyboard.preload()                // Optional, warms selected sounds
 await keyboard.enable()                 // Idempotent
 keyboard.setVolume(0.3)
 await keyboard.setSwitch('topre')
@@ -73,6 +83,34 @@ Await loading before typing. Input during initial loading can be silent. When
 switching, the old sound stays active until the replacement is ready. Only the
 latest selection takes effect. Loading failures reject the promise. Retry with
 `setSwitch` or `enable`. An initial load failure detaches keyboard listeners.
+For live manual input, `keyboard.play('KeyA', 'down', 150)` skips the sound if
+loading or waking takes more than 150 ms. Omit the deadline for an intentional preview.
+
+## Import a sound pack
+
+Find a keyboard you like in the [Mechvibes catalog](https://mechvibes.com/sound-packs?type=keyboard) and choose **Download zip**. Keep the file zipped.
+
+- **Chrome** — Open the Clackety popup and choose **Import or edit**. Drop the ZIP onto the Keyboards page or select **Import pack**. The new sound becomes active on your enabled sites.
+- **Mac** — Go to **Settings → Keyboard → Import…** and choose the ZIP. Each import adds a keyboard to the menu bar picker.
+
+## Customize a keyboard
+
+In Chrome, **Import or edit** opens the bundled editor. Changes are saved on this device and apply to enabled sites.
+
+- Click or drag to select keys. Shift-click to add or remove keys, or select a group below the board.
+- Scroll the switch cards or use the arrows. Press a play icon to listen. Choosing a card changes the selected keys. With no selection it changes the base keyboard. Other key edits stay in place.
+- Choose **Adjust** to change the selected keys’ volume and pitch, or use **Mute**. **Add audio** accepts a single clip up to 1 MB. You can also drop audio directly onto a key.
+- **Reset key** restores a selection to the base sound. **Reset all keys** clears every key edit. Undo and redo keep up to 30 changes in the current tab.
+- **Import pack** accepts Clackety files, older JSON exports and Mechvibes or Thock ZIPs. **Export** saves one portable `.clackety` file including the base, edits and imported audio. Open it on Mac or import it in Chrome.
+
+A ZIP can include up to 6 MB of uncompressed audio and configuration. The editor keeps one imported pack at a time. It understands common Mechvibes v1 scan codes, v2 key definitions with one or two timing segments, and Thock’s first recording per phase. Some packs omit keys or releases. Available audio formats depend on the browser or OS. A complete portable keyboard can be up to 8.5 MB.
+
+The [JavaScript example](https://clackety.dev/#install) follows the sound selected on the demo. A `.clackety` file contains JSON. A trusted export can also be passed to the library as a `Layout`.
+
+```js
+const layout = JSON.parse(await file.text())
+await keyboard.setSwitch(layout)
+```
 
 ## Switches
 
@@ -112,8 +150,19 @@ individual clips. Custom URL packs still use fetch.
 
 For fast first input, call `keyboard.preload()` when the editor opens, then
 `keyboard.enable()` on a user gesture. Each keyboard caches the two most recent
-built-in switches. A key held across a switch change keeps its original release
+built-in keyboards and the two most recent mouse packs independently. A key held across a switch change keeps its original release
 sound. Custom recordings retain their original timing.
+
+Call `keyboard.sleep(900000)` to suppress new sounds for 15 minutes and `keyboard.sleep(0)` to wake early. In browsers supporting AudioContext output selection, `await keyboard.setOutputDevice(id)` uses a previously authorized device ID. Pass the empty string for the system default. The method rejects when unsupported or unauthorized.
+
+Change these options live with `keyboard.setMix({ tone: -2, pitch: 0.02, mouse: true })`.
+Master volume and stereo width have their own setters. With mouse enabled,
+`enable()` listens for mouse presses and releases on the same target, including
+trackpad clicks delivered as mouse events. For manual playback,
+`await keyboard.preloadMouse()` warms just the click samples.
+Call `keyboard.playMouse(2, 'down', 0.5)` and later `keyboard.playMouse(2, 'up', 0.5)`
+for a right click halfway to the right. Button 2 uses the right recordings.
+Other buttons use the left pair. Pan ranges from −1 to 1 and scales with stereo width.
 
 Use `keyboard.setStereo(width)` to change stereo width from 0 to 1 during playback.
 Built-in packs use equal-power panning. At zero width both ears receive the same signal.
@@ -160,6 +209,12 @@ Use KeyboardEvent.code names. A key override replaces the whole default entry.
 Omit up to silence releases. Samples are chosen randomly per press or release.
 Relative URLs resolve against the page. Remote files require CORS access.
 
+## macOS menu bar app
+
+[Download Clackety for Mac](https://clackety.dev/#mac) on macOS 15 or later. Unzip the download and drag Clackety to Applications. Open it and use the monochrome Return keycap in the menu bar to preview sounds. Turn on Clackety and allow Input Monitoring for playback across apps. Pause the browser extension to avoid hearing duplicate keystrokes.
+
+In **Settings → Keyboard**, select a key to change its sound. Choose **Export…** to move your keyboard to another Mac or the Chrome extension. Double-click a saved `.clackety` file or choose **Import…** to open it on Mac. [Desktop controls and tests](desktop/README.md).
+
 ## Chrome extension
 
 [Install Clackety from the Chrome Web Store](https://chromewebstore.google.com/detail/clackety/higdnmjaknpgbkddkpfcigmnphhgoajc). Open a website and select **Clackety** from Chrome’s Extensions menu.
@@ -171,13 +226,22 @@ Choose **Allow** in Chrome’s permission prompt. The popup requests access dire
 Use the trash button to remove a site. Choose **All sites** to play everywhere Chrome allows. Approve Chrome’s permission prompt if it appears. Your saved sites remain available when you switch back.
 When switching back, click **Restore site access** if Chrome needs access again.
 The toolbar key is orange when sounds are enabled on the current site and gray when paused or inactive.
-Use the on/off switch or **Alt+Shift+K** (**Option+Shift+K** on Mac) to pause or resume typing sounds. The switch updates even when the popup is open. Check `chrome://extensions/shortcuts` to change the shortcut or assign it if Chrome left it blank.
+Use the on/off switch or **Alt+Shift+K** (**Option+Shift+K** on Mac) to pause or resume all sounds. The switch updates even when the popup is open. Check `chrome://extensions/shortcuts` to change the shortcut or assign it if Chrome left it blank.
 
-Choose a keyboard and press **Play** to preview it. **Volume** runs from 0% to 200% and starts at 55%. Above 100%, Clackety boosts quieter sounds by up to 6 dB and softens loud peaks. Uncheck **Stereo** to center every key. Both settings apply to previews and typing across enabled sites without reloading.
+Choose a keyboard and press **Play** to preview it. **Volume** runs from 0% to 200% and starts at 55%. Above 100%, Clackety boosts quieter sounds by up to 6 dB and softens loud peaks. Set **Stereo width** to zero in **Sound settings** to center every key. Both settings apply to previews and typing across enabled sites without reloading.
 
-One keyboard applies across documents and sites. Sites match by protocol and
-hostname. Earlier field-only picks require adding the site explicitly.
-Browser pages, embedded frames and password inputs are excluded.
+Use **Sleep** to pause for 5, 15, 30 or 60 minutes. The Chrome alarms permission lets the toolbar wake when the timer ends. The power switch also wakes the extension early.
+
+Open **Sound settings** at the bottom of the popup for Chrome’s Options page. Adjust the keyboard, release and click volumes, pitch, variation and stereo width. Enable the Enter bell or mute modifiers. Choose Razer Orochi V2, Logitech MX 620, Logitech MX Master 3, Classic click or Middle button and use **Preview clicks** to listen. Enable **Mouse clicks** for pointer-positioned clicks anywhere on approved pages. Assign optional next keyboard, previous keyboard and mouse shortcuts at `chrome://extensions/shortcuts`.
+
+**Mute while media plays on the page** checks ordinary audio and video elements in the active document. An editor in a same-origin frame can also detect media in the top document. Other tabs and Web Audio players are outside its scope.
+
+**Import or edit** opens the Keyboards page. Switching packs preserves individual key overrides and site permissions.
+
+One keyboard applies across enabled sites. Sites match by protocol and hostname.
+Embedded editors on the same origin are supported. Cross-origin frames and
+Chrome’s internal pages are excluded. Earlier field-only picks require adding
+the site explicitly. Standard password inputs stay silent.
 
 Settings stay in Chrome local storage. Clackety plays bundled samples locally
 and never saves or sends typed text or keystrokes.
@@ -186,8 +250,7 @@ and never saves or sends typed text or keystrokes.
 
 Use Node 22.12+, pnpm 10 and FFmpeg with FLAC support (`brew install ffmpeg`
 on macOS). Only contributors rebuilding or testing the library need FFmpeg.
-Run `pnpm install`, then `pnpm demo` for the
-local switch tester. Run `pnpm typecheck` and `pnpm test` before packaging.
+Run `pnpm install`, then `pnpm demo` for the [local keyboard demo](http://127.0.0.1:5284/). Run `pnpm typecheck` and `pnpm test` before packaging.
 The build trims each original WAV near its attack, adds a short edge fade
 and separates unique clips by 2 ms before encoding each switch. Tests decode all
 clips and check boundaries and attack timing. The compiler writes ESM and
@@ -199,15 +262,18 @@ declarations to dist. Run `npm pack --dry-run` to review the release files.
 - `packs/` holds original sound archives. The build regenerates `src/catalog.ts` and `src/generated/`.
 - `extension/src/` contains the Chrome source. Load `extension/dist/` in Chrome.
 - `site/` contains the website and Worker. Cloudflare serves `site/dist/`.
-- `assets/` holds artwork. Build scripts and tests live in `scripts/` and `tests/`.
+- `desktop/` contains the Swift menu bar app and native audio checks.
+- `assets/` holds artwork and shared interface files. Build scripts and tests live in `scripts/` and `tests/`.
 
 ## Website
 
 On the [demo](https://clackety.dev/), click the speaker to adjust **Volume** or uncheck **Stereo** for mono. The website remembers both preferences in this browser, independently of the extension.
 
-Run `pnpm build:demo` to generate the static site in `site/dist/`. Tailwind compiles the Basecoat controls at build time. The build generates the switch list, social metadata, sitemap, robots.txt, llms.txt and a Markdown guide from the catalog and README. Cloudflare serves static assets directly. Page visits on www and the original workers.dev host redirect to https://clackety.dev. The homepage Worker also serves the guide for requests that prefer `text/markdown`.
+Run `pnpm build:demo` to generate the static site in `site/dist/`. The site and extension load one FLAC file per selected pack. The npm package bundles audio in lazy ES modules. Tailwind compiles the Basecoat controls at build time. Cloudflare serves static assets directly. Page visits on www and the original workers.dev host redirect to https://clackety.dev.
 
-Cloudflare Workers Builds deploys the [demo](https://clackety.dev/) on pushes to `main`. Preview builds are disabled. Publishing to npm remains manual.
+The [guide index](https://clackety.dev/llms.txt) links to the [full documentation](https://clackety.dev/llms-full.txt) and the [Clackety integration skill](skills/clackety/SKILL.md). The build generates both `clackety.md` and `llms-full.txt` from this README, publishes the skill and its SHA-256 digest at `/.well-known/agent-skills/`, and lists the homepage and privacy policy in the sitemap. Both pages support `Accept: text/markdown`. Update `PRIVACY.md` and `site/public/privacy.html` together. Review the contact and expiry in `site/public/.well-known/security.txt` before renewal.
+
+Cloudflare Workers Builds deploys the [demo](https://clackety.dev/) on pushes to `main`. Preview builds are disabled. Publish the [verified Mac archive](desktop/README.md#prepare-a-release) on GitHub before deploying a homepage that points to it. Publishing to npm remains manual.
 
 ### Chrome Web Store
 
@@ -217,7 +283,7 @@ Upload the release's `clackety.zip` to Google manually. For local verification, 
 See the [store listing and submission checklist](extension/store/listing.md). The site links to the public listing by default. Set
 `CLACKETY_STORE_ID` to override its ID at build time. The site checks only this
 extension, on page load and when focus returns. The unpacked build can also be
-detected at `http://127.0.0.1:5199` with Vite preview. If the site moves domains,
+detected at `http://127.0.0.1:5284` with the local demo or Vite preview, and at the earlier preview origin `http://127.0.0.1:5199`. If the site moves domains,
 update the origin in the manifest, store build, metadata and Worker before publishing the extension.
 
 ## License

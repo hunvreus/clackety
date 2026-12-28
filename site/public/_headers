@@ -3,3 +3,17 @@
   Link: <https://clackety.dev/>; rel="canonical"
 /llms.txt
   Content-Type: text/plain; charset=utf-8
+/llms-full.txt
+  Content-Type: text/plain; charset=utf-8
+  Link: <https://clackety.dev/>; rel="canonical"
+/privacy.md
+  Content-Type: text/markdown; charset=utf-8
+  Link: <https://clackety.dev/privacy>; rel="canonical"
+/.well-known/agent-skills/index.json
+  Content-Type: application/json
+/.well-known/agent-skills/clackety/SKILL.md
+  Content-Type: text/markdown; charset=utf-8
+/.well-known/security.txt
+  Content-Type: text/plain; charset=utf-8
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable

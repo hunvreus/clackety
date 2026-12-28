@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f7f2e8" />
+    <title>Keyboards · Clackety</title>
+    <script src="/theme.js"></script>
+    <link rel="stylesheet" href="./editor.css" />
+  </head>
+  <body class="studio">
+    <!-- navigation -->
+    <main>
+      <div class="keyboard-files">
+        <h1>Keyboards</h1>
+        <button class="btn" id="import-layout" title="Open a Mechvibes or Thock ZIP, a Clackety keyboard or JSON"><!-- icon:upload -->Import pack</button>
+        <input id="pack-file" type="file" accept=".zip,.json,.clackety" hidden />
+        <button class="btn" id="export-layout" data-variant="outline" title="Save the keyboard and its key assignments as a .clackety file"><!-- icon:download -->Export</button>
+      </div>
+      <div class="packs">
+        <a href="https://mechvibes.com/sound-packs?type=keyboard" target="_blank" rel="noopener noreferrer">Browse Mechvibes <!-- icon:external --></a>
+        <span class="pack-help">Drop a keyboard ZIP here or choose Import pack.</span>
+        <span id="edit-status" role="status"></span>
+      </div>
+      <section class="tester" aria-label="Keyboard editor">
+        <!-- keyboard -->
+        <section id="edit-panel" aria-label="Customize keyboard">
+          <div class="tools">
+            <div id="groups" role="group" aria-label="Select keys">
+              <span>Select</span>
+              <button data-group="all">All</button>
+              <button data-group="letters">Letters</button>
+              <button data-group="digits">Numbers</button>
+              <button data-group="mods">Modifiers</button>
+              <button data-group="arrows">Arrows</button>
+              <button data-group="row" hidden>Row</button>
+            </div>
+            <div class="history">
+              <div class="button-group" role="group" aria-label="Edit history">
+                <button class="btn" data-variant="outline" id="undo" aria-label="Undo" title="Undo" disabled><!-- icon:undo --></button>
+                <button class="btn" data-variant="outline" id="redo" aria-label="Redo" title="Redo" disabled><!-- icon:redo --></button>
+              </div>
+              <button class="btn" data-variant="outline" id="reset-keys" title="Reset all keys" disabled>Reset all keys</button>
+            </div>
+          </div>
+          <div class="shelf-head">
+            <div class="key-summary">
+              <h2 id="selection-label">Switches</h2>
+              <button id="clear-selection" aria-label="Clear selection" title="Clear selection (Esc)" hidden><!-- icon:close --></button>
+              <span id="assignment" role="status"></span>
+            </div>
+            <div id="selection" role="group" aria-labelledby="selection-label" hidden>
+              <button id="tune" class="btn" data-variant="outline" aria-expanded="false" aria-controls="inspector"><!-- icon:adjust -->Adjust</button>
+              <button id="key-muted" class="btn" data-variant="outline" aria-label="Mute" aria-pressed="false"><!-- icon:muted --><span>Mute</span></button>
+              <button id="upload-key" class="btn" data-variant="outline" title="Choose an audio file for this key"><!-- icon:audio --><span>Add audio</span></button>
+              <input id="clip-file" type="file" accept="audio/*" hidden />
+              <button id="reset-key" class="btn" data-variant="outline" hidden><!-- icon:reset --></button>
+            </div>
+            <div class="button-group" role="group" aria-label="Scroll switches">
+              <button class="btn" data-variant="outline" id="earlier" aria-label="Previous switches"><!-- icon:left --></button>
+              <button class="btn" data-variant="outline" id="later" aria-label="Next switches"><!-- icon:right --></button>
+            </div>
+          </div>
+          <div id="inspector" class="sliders" hidden>
+            <label>Volume <span id="gain-value"></span><input id="key-volume" type="range" min="0" max="200" /></label>
+            <label>Pitch <span id="tone-value"></span><input id="key-tone" type="range" min="-12" max="12" /></label>
+          </div>
+          <div id="palette" role="region" aria-label="Switches" aria-roledescription="carousel" tabindex="0"></div>
+          <template id="tile">
+            <div class="tile">
+              <button class="btn switch-pick" data-variant="outline"><span class="model"></span><small></small><b></b></button>
+              <button class="btn listen"></button>
+            </div>
+          </template>
+        </section>
+      </section>
+    </main>
+    <script type="module" src="./keyboard.js"></script>
+  </body>
+</html>

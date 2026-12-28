@@ -1,15 +1,18 @@
 import { label } from '../scripts/switch-label.js'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { storeUrl } from './assets.js'
+import { pagePath } from './markdown.js'
+import { macUrl, storeUrl } from './assets.js'
 import { switches } from '../dist/index.js'
 
-const defaultSwitch = 'cherry-mx-black-abs'
+const defaultSwitch = 'novelkeys-cream'
 const site = 'https://clackety.dev/'
 const repo = 'https://github.com/hunvreus/clackety'
 const npm = 'https://www.npmjs.com/package/clackety'
-const title = 'Clackety | Mechanical keyboard sounds for Chrome and the web'
-const description = `Try ${switches.length} mechanical keyboard sounds. Pick sites in Chrome or add typing sounds to your app with the Clackety JavaScript library.`
+const skillPath = '.well-known/agent-skills/clackety/SKILL.md'
+const skillIndex = '.well-known/agent-skills/index.json'
+const title = 'Clackety | Mechanical keyboard sounds for Chrome, Mac and the web'
+const description = 'Try mechanical keyboard sounds in your browser. Download Clackety for Mac, add it to Chrome, or bring the same sounds to your site with JavaScript.'
 const card = readFileSync(new URL('./public/social-card.jpg', import.meta.url))
 const image = site + 'social-card.jpg?v=' + createHash('sha256').update(card).digest('hex').slice(0, 12)
 const alt = 'Clackety above eight cream keys spelling CLACKETY and an orange speaker key.'
@@ -44,13 +47,22 @@ const schema = {
   author: { '@type': 'Person', name: 'Ronan Berder', url: 'https://github.com/hunvreus' },
   codeRepository: repo,
   sameAs: npm,
-  targetProduct: {
-    '@type': 'SoftwareApplication',
-    name: 'Clackety for Chrome',
-    installUrl: storeUrl(),
-    applicationCategory: 'BrowserApplication',
-    operatingSystem: 'Desktop Chrome',
-  },
+  targetProduct: [
+    {
+      '@type': 'SoftwareApplication',
+      name: 'Clackety for Mac',
+      downloadUrl: macUrl,
+      applicationCategory: 'UtilitiesApplication',
+      operatingSystem: 'macOS 15 or later',
+    },
+    {
+      '@type': 'SoftwareApplication',
+      name: 'Clackety for Chrome',
+      installUrl: storeUrl(),
+      applicationCategory: 'BrowserApplication',
+      operatingSystem: 'Desktop Chrome',
+    },
+  ],
   programmingLanguage: ['JavaScript', 'TypeScript'],
   runtimePlatform: 'Web browser',
 }
@@ -75,6 +87,7 @@ export default function metadata() {
           .replace('<!-- switches -->', options),
         tags: [
           { tag: 'link', attrs: { rel: 'canonical', href: site } },
+          { tag: 'link', attrs: { rel: 'describedby', type: 'text/plain', href: site + 'llms.txt' } },
           {
             tag: 'link',
             attrs: { rel: 'alternate', type: 'text/markdown', href: site + 'clackety.md' },
@@ -91,41 +104,81 @@ export default function metadata() {
         ].map((tag) => ({ ...tag, injectTo: 'head' })),
       }
     },
+    configureServer(server) {
+      const files = documents()
+      server.middlewares.use((request, response, next) => {
+        if (!['GET', 'HEAD'].includes(request.method)) return next()
+        const path = request.url.split('?')[0]
+        const page = pagePath(path, request.headers.accept)
+        if (page) response.setHeader('Vary', 'Accept')
+        if (page === '/privacy') request.url = request.url.replace('/privacy', '/privacy.html')
+        const name = (page || path).slice(1)
+        if (!files.has(name)) return next()
+        const type = { md: 'text/markdown', json: 'application/json', xml: 'application/xml' }[name.split('.').pop()]
+        response.setHeader('Content-Type', (type || 'text/plain') + '; charset=utf-8')
+        response.end(files.get(name))
+      })
+    },
     generateBundle() {
-      const emit = (fileName, source) => this.emitFile({ type: 'asset', fileName, source })
-      const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8')
-      const docs = readme.slice(readme.indexOf('## Quick start'), readme.indexOf('## Development'))
-      emit(
-        'clackety.md',
-        `# Clackety\n\n${description}\n\n[Interactive keyboard](${site}) · [npm](${npm}) · [Source](${repo})\n\n${docs}[Sound licenses](${repo}/blob/main/NOTICE.md)\n`,
-      )
-      emit(
-        'llms.txt',
-        `# Clackety
+      for (const [fileName, source] of documents()) this.emitFile({ type: 'asset', fileName, source })
+    },
+  }
+}
+
+function documents() {
+  const files = new Map()
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8')
+  const docs = readme.slice(readme.indexOf('## Quick start'), readme.indexOf('## Development'))
+    .replaceAll('(desktop/README.md)', '(' + repo + '/blob/main/desktop/README.md)')
+  const guide = `# Clackety\n\n${description}\n\n[Interactive keyboard](${site}) · [Clackety for Mac](${site}#mac) · [npm](${npm}) · [Source](${repo})\n\n${docs}[Sound licenses](${repo}/blob/main/NOTICE.md)\n`
+  files.set('clackety.md', guide)
+  files.set('llms-full.txt', guide)
+  files.set('privacy.md', readFileSync(new URL('../PRIVACY.md', import.meta.url), 'utf8'))
+
+  const skill = readFileSync(new URL('../skills/clackety/SKILL.md', import.meta.url), 'utf8')
+  const frontmatter = skill.match(/^---\r?\nname: clackety\r?\ndescription: (.+)\r?\n---\r?\n/)
+  if (!frontmatter) throw new Error('Invalid Clackety skill metadata')
+  files.set(skillPath, skill)
+  files.set(skillIndex, JSON.stringify({
+    $schema: 'https://schemas.agentskills.io/discovery/0.2.0/schema.json',
+    skills: [{
+      name: 'clackety',
+      type: 'skill-md',
+      description: frontmatter[1],
+      url: site + skillPath,
+      digest: 'sha256:' + createHash('sha256').update(skill).digest('hex'),
+    }],
+  }, null, 2) + '\n')
+  files.set(
+    'llms.txt',
+    `# Clackety
 
 > ${description}
 
-The Chrome extension plays sounds on all sites or selected sites. Volume and stereo settings apply to previews and typing. The library adds keyboard sounds inside a web page. It requires Web Audio and a user gesture. It does not listen to typing in other apps.
+Clackety for Mac plays keyboard and mouse sounds across apps from the macOS menu bar. The Chrome extension plays keyboard and optional mouse sounds on all sites or selected sites. Volume and stereo settings apply to previews and typing. The library adds keyboard sounds inside a web page. It requires Web Audio and a user gesture. It does not listen to typing in other apps.
 
 ## Resources
 
 - [Chrome extension privacy policy](${site}privacy)
 - [Add to Chrome](${storeUrl()})
+- [Clackety for Mac](${site}#mac)
 - [Interactive demo](${site})
 - [Installation, API, switch names and custom samples](${site}clackety.md)
+- [Full documentation in one file](${site}llms-full.txt)
+- [JavaScript integration skill](${site}${skillPath})
+- [Agent skills index](${site}${skillIndex})
 - [npm package](${npm})
 - [Source code](${repo})
 - [Sound licenses](${repo}/blob/main/NOTICE.md)
 `,
-      )
-      emit(
-        'robots.txt',
-        `# Markdown: ${site}clackety.md\n# Guide: ${site}llms.txt\nUser-agent: *\nAllow: /\n\nSitemap: ${site}sitemap.xml\n`,
-      )
-      emit(
-        'sitemap.xml',
-        `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${site}</loc></url></urlset>\n`,
-      )
-    },
-  }
+  )
+  files.set(
+    'robots.txt',
+    `User-agent: *\nAllow: /\n\nSitemap: ${site}sitemap.xml\n\n# Markdown: ${site}clackety.md\n# Guide: ${site}llms.txt\n# Full documentation: ${site}llms-full.txt\n# Agent skills: ${site}${skillIndex}\n`,
+  )
+  files.set(
+    'sitemap.xml',
+    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${site}</loc></url>\n  <url><loc>${site}privacy</loc></url>\n</urlset>\n`,
+  )
+  return files
 }

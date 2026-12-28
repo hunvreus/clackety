@@ -44,6 +44,57 @@ const custom = {
   Space: { down: ['data:,tick'] },
 }
 
+test('a real-time play deadline discards a backlog, but intentional previews still play', async t => {
+  let now = 0
+  t.mock.method(performance, 'now', () => now)
+  const wake = Promise.withResolvers()
+  globalThis.AudioContext = class extends AudioContext {
+    async resume() { await wake.promise; this.state = 'running' }
+  }
+  const keyboard = clackety({ switch: custom })
+  await keyboard.preload()
+  const notes = Array.from({ length: 20 }, () => keyboard.play('KeyA', 'down', 150))
+  const preview = keyboard.play('KeyA', 'up')
+  now = 300
+  wake.resolve()
+  await Promise.all([...notes, preview])
+  assert.deepEqual(played, ['tock'])
+  await keyboard.play('KeyA', 'down', 150)
+  assert.deepEqual(played, ['tock', 'tick'])
+  await keyboard.destroy()
+})
+
+test('overlapping edits share pending decodes for built-ins and uploaded clips', async () => {
+  const audio = btoa('wave')
+  const keyboard = clackety()
+  await Promise.all(Array.from({ length: 10 }, (_, index) => keyboard.setSwitch({
+    base: 'topre', overrides: { KeyA: { audio, volume: index / 10 }, KeyB: { audio } },
+  })))
+  assert.equal(decodes, 2)
+  await keyboard.play('KeyA')
+  assert.deepEqual(played, ['wave'])
+  assert.ok(gains.some(gain => gain.value === 0.9))
+  await keyboard.destroy()
+})
+
+test('moving focus within a targeted container keeps releases, leaving it cancels them', async () => {
+  const inside = { nodeType: 1 }
+  const container = Object.assign(new EventTarget(), { contains(node) {
+    assert.equal(node.nodeType, 1)
+    return node === inside
+  } })
+  const keyboard = clackety({ target: container, switch: custom })
+  await keyboard.enable()
+  for (const relatedTarget of [inside, { nodeType: 1 }, new EventTarget()]) {
+    container.dispatchEvent(Object.assign(new Event('keydown'), { code: 'KeyA' }))
+    container.dispatchEvent(new Event('blur'))
+    container.dispatchEvent(Object.assign(new Event('focusout'), { relatedTarget }))
+    container.dispatchEvent(Object.assign(new Event('keyup'), { code: 'KeyA' }))
+  }
+  assert.deepEqual(played, ['tick', 'tock', 'tick', 'tick'])
+  await keyboard.destroy()
+})
+
 test('all bundled switches decode once each and play separate releases', async () => {
   const keyboard = clackety()
   for (const name of switches) {
@@ -201,7 +252,7 @@ test('a held key releases through the original pack and reuses gain nodes', asyn
   key('KeyA')
   key('KeyA', 'keyup')
   assert.deepEqual(played, ['tick', 'tock', 'fLaC', 'fLaC'])
-  assert.equal(gains.length, 2)
+  assert.equal(gains.length, 3)
   await keyboard.destroy()
 })
 
@@ -399,7 +450,7 @@ test('bundled stereo clips keep equal power and center both channels in mono', a
   }
   const keyboard = clackety({ switch: 'cherry-mx-black-abs', stereo: 0.6 })
   await keyboard.play('KeyA')
-  const [left, right, mix] = nodes.slice(2)
+  const [left, right, mix] = nodes.slice(3)
   const power = () => left.gain.value ** 2 + right.gain.value ** 2
   assert.ok(left.gain.value > right.gain.value)
   assert.equal(mix.channelCount, 2)
@@ -411,7 +462,234 @@ test('bundled stereo clips keep equal power and center both channels in mono', a
   assert.ok(Math.abs(power() - 1) < 1e-6)
   keyboard.setStereo(0.6)
   await keyboard.play('KeyA')
-  assert.equal(nodes.length, 5)
+  assert.equal(nodes.length, 6)
   assert.equal(mix.channelCount, 2)
   await keyboard.destroy()
+})
+
+test('a custom keyboard inherits the base, can mute keys, and mixes other packs and clips', async () => {
+  const keyboard = clackety({ switch: {
+    base: 'topre',
+    overrides: {
+      KeyA: { muted: true },
+      Enter: { voice: 'novelkeys-cream', volume: 0.42 },
+      Space: { audio: btoa('test') },
+    },
+  } })
+  for (const code of ['KeyA', 'KeyB', 'Enter', 'Space']) {
+    await keyboard.play(code)
+    await keyboard.play(code, 'up')
+  }
+  assert.deepEqual(played, ['fLaC', 'fLaC', 'fLaC', 'fLaC', 'test'])
+  assert.equal(decodes, 3)
+  assert.equal(gains.filter(gain => gain.value === 0.42).length, 2)
+  await keyboard.destroy()
+})
+
+test('opt-in mouse uses one lazy sprite, pairs button events and bounds the route cache', async t => {
+  globalThis.window = { innerWidth: 1000 }
+  t.after(() => delete globalThis.window)
+  const strokes = []
+  globalThis.AudioContext = class extends AudioContext {
+    createBufferSource() {
+      return { ...node, playbackRate: {}, start(_, offset) { strokes.push(offset) } }
+    }
+  }
+  const board = clackety({ target, switch: custom, stereo: 1 })
+  await board.enable()
+  const initial = decodes
+  await board.playMouse()
+  assert.equal(decodes, initial)
+  board.setMix({ mouse: true })
+  await board.preload()
+  assert.equal(decodes, initial + 1)
+  const click = (type, button) => target.dispatchEvent(Object.assign(new Event(type), { button, clientX: 750 }))
+  click('mouseup', 0)
+  for (const button of [0, 2]) {
+    click('mousedown', button)
+    click('mouseup', button)
+  }
+  assert.equal(new Set(strokes).size, 4)
+  assert.equal(pans[0].value, 0.5)
+  for (let i = 0; i <= 1000; i++) await board.playMouse(0, 'down', i / 500 - 1)
+  assert.equal(pans.length, 22)
+  for (const type of ['dragstart', 'contextmenu', 'pointercancel']) {
+    const before = strokes.length
+    click('mousedown', 2)
+    click(type, 2)
+    click('mouseup', 2)
+    assert.equal(strokes.length, before + 1, type + ' cancels the release')
+  }
+  board.disable()
+  click('mousedown', 0)
+  assert.equal(strokes.length, 1008)
+  await board.destroy()
+})
+
+test('mix changes tune held keys without decoding and can silence modifiers', async () => {
+  const rates = []
+  globalThis.AudioContext = class extends AudioContext {
+    createBufferSource() {
+      return { ...node, playbackRate: {}, start() { rates.push(this.playbackRate.value) } }
+    }
+  }
+  const board = clackety({ target, switch: custom, pitch: 0 })
+  await board.enable()
+  const before = decodes
+  key('KeyA')
+  board.setMix({ muteModifiers: true, releaseVolume: 0.25, tone: -12 })
+  key('KeyA', 'keyup')
+  key('ShiftLeft')
+  key('ShiftLeft', 'keyup')
+  assert.deepEqual(rates, [1, 0.5])
+  assert.equal(gains[2].value, 0.25)
+  assert.equal(decodes, before)
+  assert.throws(() => board.setMix({ tone: 13 }), RangeError)
+  assert.throws(() => board.setMix({ mouseVolume: -1 }), RangeError)
+  await board.destroy()
+})
+
+test('media mute detects existing players and resumes when muted or removed', async () => {
+  const video = { volume: 1, isConnected: true }
+  document.querySelectorAll = () => [video]
+  const board = clackety({ switch: custom, muteMedia: true })
+  await board.play()
+  assert.equal(played.length, 0)
+  video.muted = true
+  await board.play()
+  board.setMix({ muteMedia: false })
+  video.muted = false
+  board.setMix({ muteMedia: true })
+  video.isConnected = false
+  await board.play()
+  assert.equal(played.length, 2)
+  await board.destroy()
+})
+
+test('timed sleep silences keyboard and mouse and wakes without rebuilding', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1000 })
+  const board = clackety({ target, switch: custom, mouse: true })
+  await board.enable()
+  const before = decodes
+  board.sleep(500)
+  await board.play('KeyA')
+  await board.playMouse()
+  assert.equal(played.length, 0)
+  t.mock.timers.tick(500)
+  await board.play('KeyA')
+  await board.playMouse()
+  assert.deepEqual(played, ['tick', 'fLaC'])
+  board.sleep(500)
+  board.sleep(0)
+  key('KeyA')
+  assert.equal(played.length, 3)
+  assert.equal(decodes, before)
+  assert.throws(() => board.sleep(-1), RangeError)
+  await board.destroy()
+})
+
+test('output selection uses the existing context and surfaces unsupported devices', async () => {
+  const board = clackety()
+  await assert.rejects(board.setOutputDevice('headphones'), { name: 'NotSupportedError' })
+  await board.destroy()
+  const outputs = []
+  globalThis.AudioContext = class extends AudioContext {
+    async setSinkId(id) { outputs.push(id) }
+  }
+  const routed = clackety()
+  await routed.setOutputDevice('headphones')
+  await routed.setOutputDevice('')
+  assert.deepEqual(outputs, ['headphones', ''])
+  await routed.destroy()
+})
+
+test('mouse packs switch live without reloading the keyboard', async () => {
+  const board = clackety({ mouse: true })
+  for (const mouseSound of ['soft', 'crisp', 'classic', 'tactile', 'orochi']) {
+    board.setMix({ mouseSound })
+    for (const side of [0, 2]) {
+      await board.playMouse(side, 'down')
+      await board.playMouse(side, 'up')
+    }
+  }
+  assert.equal(decodes, 5)
+  assert.equal(played.length, 20)
+  for (const mouseSound of ['tactile', 'orochi', 'tactile']) {
+    board.setMix({ mouseSound })
+    await board.playMouse()
+  }
+  assert.equal(decodes, 5, 'both recent mouse packs are already warm')
+  assert.throws(() => board.setMix({ mouseSound: 'missing' }), RangeError)
+  await board.destroy()
+})
+
+test('changing levels on a multi-switch layout reuses its voices and uploaded clips', async () => {
+  const board = clackety()
+  for (let i = 0; i < 30; i++) {
+    await board.setSwitch({
+      base: 'topre',
+      overrides: {
+        KeyA: { voice: 'novelkeys-cream', volume: i / 20 },
+        KeyB: { voice: 'cherry-mx-black-abs', tone: i % 12 },
+        KeyC: { audio: btoa('clip') },
+        KeyD: { audio: btoa('clip'), volume: i / 20 },
+      },
+    })
+    await board.play('KeyA')
+  }
+  assert.equal(decodes, 4)
+  assert.equal(played.length, 30)
+  await board.destroy()
+})
+
+test('a failed imported file leaves manual playback available and the same file retryable', async () => {
+  const board = clackety({ switch: custom })
+  await board.play('Space')
+  const imported = { files: [btoa('snap')], keys: { Space: { file: 0 } } }
+  const layout = { base: 'imported', imported, overrides: {} }
+  const decode = AudioContext.prototype.decodeAudioData
+  AudioContext.prototype.decodeAudioData = async () => { throw Error('bad recording') }
+  await assert.rejects(board.setSwitch(layout), /bad recording/)
+  await board.play('Space')
+  AudioContext.prototype.decodeAudioData = decode
+  await board.setSwitch(layout)
+  await board.play('Space')
+  assert.deepEqual(played, ['tick', 'tick', 'snap'])
+  await board.destroy()
+})
+
+test('a tap ending during device wake plays both phases once, and blur cancels it', async () => {
+  for (const blur of [false, true]) {
+    const wake = Promise.withResolvers()
+    AudioContext.prototype.resume = async function () {
+      await wake.promise
+      this.state = 'running'
+    }
+    const board = clackety({ target, switch: custom })
+    await board.enable()
+    key('KeyA')
+    key('KeyA', 'keyup')
+    if (blur) target.dispatchEvent(new Event('blur'))
+    wake.resolve()
+    await new Promise(resolve => setImmediate(resolve))
+    assert.deepEqual(played, blur ? [] : ['tick', 'tock'])
+    played.length = 0
+    await board.destroy()
+  }
+})
+
+test('a failed mouse pack does not silence keyboard presses or manual previews', async () => {
+  const decode = AudioContext.prototype.decodeAudioData
+  AudioContext.prototype.decodeAudioData = function (bytes) {
+    if (bytes.byteLength > 100) return Promise.reject(Error('click unavailable'))
+    return decode.call(this, bytes)
+  }
+  const board = clackety({ target, switch: custom, mouse: true })
+  await board.enable()
+  await assert.rejects(board.preloadMouse(), /click unavailable/)
+  key('KeyA')
+  key('KeyA', 'keyup')
+  await board.play()
+  assert.deepEqual(played, ['tick', 'tock', 'tick'])
+  await board.destroy()
 })
