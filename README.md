@@ -284,7 +284,9 @@ Cloudflare Workers Builds deploys the [demo](https://clackety.dev/) on pushes to
 
 ### Chrome Web Store
 
-The extension and npm package have separate versions. GitHub Actions builds and tests the extension on each push and pull request. For a release, update the version in `extension/src/manifest.json`, commit it and push an `extension-v<version>` tag on the tested commit. CI checks the tag against the manifest and attaches the production ZIP, icon and checksums to a [GitHub release](https://github.com/hunvreus/clackety/releases).
+The extension, npm package and Mac app have separate versions. GitHub Actions runs the Linux and Mac checks on branch pushes and pull requests. Wait for both checks to pass on the exact commit on `main` before publishing any release.
+
+For Chrome, update `extension/src/manifest.json` before committing. Push an `extension-v<version>` tag on the tested commit. CI retrieves the ZIP from the successful `main` run, checks its manifest against the tag and attaches that ZIP, the icon and checksums to a [GitHub release](https://github.com/hunvreus/clackety/releases). If the artifact has expired, rerun CI on the same commit before tagging.
 
 Upload the release's `clackety.zip` to Google manually. For local verification, `pnpm build:store` writes `extension/store/upload/clackety.zip`.
 See the [store listing and submission checklist](extension/store/listing.md). The site links to the public listing by default. Set
