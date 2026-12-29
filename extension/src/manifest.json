@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Clackety",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Mechanical keyboard and optional mouse sounds on sites you choose. All 23 keyboards play locally.",
   "minimum_chrome_version": "102",
   "icons": {
@@ -33,7 +33,7 @@
     "service_worker": "worker.js",
     "type": "module"
   },
-  "permissions": ["activeTab", "storage", "scripting", "alarms"],
+  "permissions": ["activeTab", "storage", "unlimitedStorage", "scripting", "alarms"],
   "externally_connectable": {
     "matches": ["https://clackety.dev/*", "http://127.0.0.1/*"]
   },

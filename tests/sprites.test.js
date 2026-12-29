@@ -109,3 +109,16 @@ test('recorded mouse packs start promptly and have distinct, level-matched press
     }
   }
 })
+
+test('all seven Enter recordings match the full Mac PCM samples', async () => {
+  const { accents } = await import('../dist/catalog.js')
+  assert.equal(Object.keys(accents).length, 7)
+  for (const [name, load] of Object.entries(accents)) {
+    const { default: { data, sampleRate, keys } } = await load()
+    const pcm = input => execFileSync('ffmpeg', ['-v', 'error', '-i', '-', '-f', 's16le', '-'], { input })
+    const original = pcm(readFileSync('assets/return/return-' + name + '.wav'))
+    assert.equal(sampleRate, 48000)
+    assert.deepEqual(keys.Enter.down, [[0, original.length / 2]])
+    assert.ok(pcm(Buffer.from(data, 'base64')).equals(original), name)
+  }
+})

@@ -7,7 +7,10 @@ extension UTType {
 }
 
 enum Packs {
-    static let folder = URL.applicationSupportDirectory.appending(path: "Clackety")
+    // Offline verification must never touch the user's imported library.
+    static let folder = CommandLine.arguments.contains("--test")
+        ? FileManager.default.temporaryDirectory.appending(path: "Clackety-" + UUID().uuidString)
+        : URL.applicationSupportDirectory.appending(path: "Clackety")
     static let mice: [Choice] = (try? resource("MousePacks")) ?? []
 
     static func read(_ url: URL) throws -> Data {
@@ -46,24 +49,27 @@ enum Packs {
 
     static func encode<T: Encodable>(_ pack: T) throws -> Data {
         let encoder = JSONEncoder()
-        encoder.outputFormatting = .withoutEscapingSlashes
+        encoder.outputFormatting = [.withoutEscapingSlashes, .sortedKeys]
         let data = try encoder.encode(pack)
         guard data.count <= 8_500_000 else { throw SoundError.tooLarge }
         return data
     }
 
-    static func save<T: Encodable>(_ pack: T, from source: URL, mouse: Bool, name suggested: String?) throws -> Choice {
+    static func save<T: Codable>(_ pack: T, from source: URL, mouse: Bool, name suggested: String?) throws -> Choice {
         let parts = suggested?.components(separatedBy: CharacterSet.controlCharacters.union(CharacterSet(charactersIn: "/:")))
         let cleaned = parts?.joined(separator: " ").split(whereSeparator: { $0.isWhitespace }).joined(separator: " ") ?? ""
         let base = String((cleaned.isEmpty ? source.deletingPathExtension().lastPathComponent : cleaned).prefix(45))
         let prefix = mouse ? "Mouse-" : "Keyboard-"
         var name = base, number = 1
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let data = try encode(pack)
         while FileManager.default.fileExists(atPath: url(prefix + name).path) {
+            if let existing = try? read(url(prefix + name)),
+               let value = try? JSONDecoder().decode(T.self, from: existing),
+               (try? encode(value)) == data { throw SoundError.duplicate(name) }
             number += 1
             name = base + " (\(number))"
         }
-        let data = try encode(pack)
         try data.write(to: url(prefix + name), options: .atomic)
         return Choice(id: prefix + name, name: name)
     }

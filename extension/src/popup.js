@@ -2,22 +2,14 @@ import { bindPreview } from './preview.js'
 import { updateSettings } from './settings.js'
 import { all, asleep, preferences, siteFor } from './rules.js'
 const $ = (id) => document.getElementById(id)
-const palette = matchMedia('(prefers-color-scheme: dark)')
-function syncTheme() {
-  document.documentElement.dataset.theme = palette.matches ? 'dark' : 'light'
-}
-syncTheme()
-palette.addEventListener('change', syncTheme)
 const activeTab = chrome.tabs.query({ active: true, currentWindow: true })
 const storedSettings = chrome.storage.local.get('settings')
 let site, settings
-const showPreview = bindPreview(action)
+const showPreview = bindPreview(action, { autoplay: false })
 let missing = []
 chrome.commands.getAll().then((commands) => {
   const shortcut = commands.find((c) => c.name === 'toggle')?.shortcut
-  if (!shortcut) return
-  $('shortcut').textContent = shortcut
-  $('shortcut').parentElement.hidden = false
+  if (shortcut) $('power').title = 'Toggle Clackety (' + shortcut + ')'
 })
 
 // Rebase a slider drag onto incoming edits from shortcuts and the editor.
@@ -35,17 +27,74 @@ chrome.storage.local.onChanged.addListener(({ settings: change }) => {
 let wake
 function showSleep() {
   const sleeping = asleep(settings)
-  $('power').checked = !settings.paused && !sleeping
-  $('sleep').disabled = !!settings.paused
-  $('sleep').value = sleeping ? 'until' : '0'
+  $('power').checked = !settings.paused
+  $('sleep').disabled = !sleeping && (settings.paused || (!settings.everywhere && !settings.sites.length))
+  if ($('sleep').disabled || (!sleeping && document.activeElement === $('resume'))) closeMenu()
+  $('resume').hidden = !sleeping
+  pauseButton.parentElement.setAttribute('data-paused', String(sleeping))
+  $('pause-label').textContent = sleeping
+    ? 'Paused until ' + new Date(settings.sleepUntil).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+    : 'Pause'
   clearTimeout(wake)
   if (sleeping) {
-    $('until').textContent = 'Until ' + new Date(settings.sleepUntil).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
     wake = setTimeout(showSleep, settings.sleepUntil - Date.now() + 1)
   }
 }
-$('sleep').onchange = action(async () => {
-  const minutes = Number($('sleep').value)
+
+const pauseButton = $('sleep')
+const menu = $('durations')
+function closeMenu() {
+  menu.hidden = true
+  pauseButton.setAttribute('aria-expanded', 'false')
+}
+function focusItem(index) {
+  const items = menu.querySelectorAll('button:not([hidden])')
+  items[(index + items.length) % items.length].focus()
+}
+function openMenu(index) {
+  menu.hidden = false
+  pauseButton.setAttribute('aria-expanded', 'true')
+  focusItem(index)
+}
+pauseButton.onclick = () => menu.hidden ? openMenu(0) : closeMenu()
+pauseButton.onkeydown = event => {
+  if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+  event.preventDefault()
+  openMenu(event.key === 'ArrowDown' ? 0 : -1)
+}
+menu.onkeydown = event => {
+  const index = [...menu.querySelectorAll('button:not([hidden])')].indexOf(event.target)
+  switch (event.key) {
+    case 'ArrowDown': focusItem(index + 1); break
+    case 'ArrowUp': focusItem(index - 1); break
+    case 'Home': focusItem(0); break
+    case 'End': focusItem(-1); break
+    case 'Tab':
+      closeMenu()
+      pauseButton.focus()
+      return
+    case 'Escape':
+      event.stopPropagation()
+      closeMenu()
+      pauseButton.focus()
+      break
+    default: return
+  }
+  event.preventDefault()
+}
+function dismissOutside(event) {
+  if (!menu.hidden && !pauseButton.parentElement.contains(event.target)) closeMenu()
+}
+document.addEventListener('pointerdown', dismissOutside)
+document.addEventListener('focusin', dismissOutside)
+menu.onclick = event => {
+  const item = event.target.closest('button')
+  if (!item || item.hidden) return
+  closeMenu()
+  pauseButton.focus()
+  return setPause(Number(item.value))
+}
+const setPause = action(async minutes => {
   const until = Date.now() + 60000 * minutes
   await save(current => {
     if (minutes) current.sleepUntil = until
@@ -64,14 +113,24 @@ function render() {
   if (list === siteList) return
   siteList = list
   $('sites').hidden = settings.everywhere
-  $('add').hidden = settings.sites.includes(site)
+  $('add').hidden = settings.everywhere || settings.sites.includes(site)
   $('add').disabled = !site
-  $('add').title = site ? '' : 'Clackety can only be added to regular websites.'
-  $('empty').hidden = settings.sites.length > 0
-  $('restore').hidden = true
+  $('empty').hidden = settings.everywhere || (!!site && settings.sites.length > 0)
+  $('empty').textContent = site
+    ? 'Add this site to hear sounds in text fields.'
+    : 'Open a website, then click Add this site.'
+  $('access-note').hidden = $('restore').hidden = true
   missing = []
   $('saved').replaceChildren()
-  if (settings.everywhere) return
+  if (settings.everywhere) {
+    chrome.permissions.contains({ origins: all }).then(allowed => {
+      if (allowed || list !== siteList) return
+      missing = all
+      $('access-note').textContent = 'Chrome no longer allows Clackety on all sites.'
+      $('sites').hidden = $('access-note').hidden = $('restore').hidden = false
+    })
+    return
+  }
 
   for (const origin of settings.sites) {
     const row = document.createElement('li')
@@ -94,9 +153,10 @@ function render() {
     chrome.permissions.contains({ origins }).then((allowed) => {
       if (allowed || !row.isConnected) return
       row.dataset.blocked = ''
-      row.title = 'Chrome needs permission to play sounds on this site'
+      row.firstChild.textContent = label + ' · Needs access'
       missing.push(origin + '/*')
-      $('restore').hidden = false
+      $('access-note').textContent = 'Restore access to hear sounds on the marked sites.'
+      $('access-note').hidden = $('restore').hidden = false
     })
   }
 }
@@ -113,10 +173,10 @@ async function save(edit) {
 }
 
 function action(fn) {
-  return async () => {
+  return async (...args) => {
     $('status').textContent = ''
     try {
-      await fn()
+      await fn(...args)
     } catch (error) {
       receive(preferences((await chrome.storage.local.get('settings')).settings))
       $('status').textContent = error.message
@@ -156,6 +216,10 @@ $('volume').onchange = action(() => {
   const volume = settings.volume
   return save(current => { current.volume = volume })
 })
+$('mouseSound').onchange = action(() => {
+  const mouseSound = $('mouseSound').value
+  return save(current => { current.mix = { ...current.mix, mouseSound } })
+})
 $('mouse').onchange = action(() => {
   const mouse = $('mouse').checked
   return save(current => { current.mix = { ...current.mix, mouse } })
@@ -193,7 +257,7 @@ Promise.all([activeTab, storedSettings])
     site = current?.url && siteFor(current.url)
     settings ??= preferences(stored.settings)
     render()
-    for (const id of ['power', 'mode', 'voice', 'play', 'volume', 'mouse']) $(id).disabled = false
+    for (const id of ['power', 'mode', 'voice', 'play', 'volume', 'mouse', 'mouseSound', 'test-mouse']) $(id).disabled = false
   })
   .catch(() => {
     $('status').textContent = 'Could not load your settings. Reopen Clackety.'

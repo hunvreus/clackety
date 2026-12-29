@@ -130,7 +130,7 @@ function documents() {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8')
   const docs = readme.slice(readme.indexOf('## Quick start'), readme.indexOf('## Development'))
     .replaceAll('(desktop/README.md)', '(' + repo + '/blob/main/desktop/README.md)')
-  const guide = `# Clackety\n\n${description}\n\n[Interactive keyboard](${site}) · [Clackety for Mac](${site}#mac) · [npm](${npm}) · [Source](${repo})\n\n${docs}[Sound licenses](${repo}/blob/main/NOTICE.md)\n`
+  const guide = `# Clackety\n\n${description}\n\n[Interactive keyboard](${site}) · [Clackety for Mac](${site}#mac) · [Clackety for Chrome](${storeUrl()}) · [Clackety for JavaScript](${npm}) · [Source](${repo})\n\n${docs}[Sound licenses](${repo}/blob/main/NOTICE.md)\n`
   files.set('clackety.md', guide)
   files.set('llms-full.txt', guide)
   const template = readFileSync(new URL('./document.html', import.meta.url), 'utf8')
@@ -169,14 +169,15 @@ function documents() {
 
 > ${description}
 
-Clackety for Mac plays keyboard and mouse sounds across apps from the macOS menu bar. The Chrome extension plays keyboard and optional mouse sounds on all sites or selected sites. Volume and stereo settings apply to previews and typing. The library adds keyboard sounds inside a web page. It requires Web Audio and a user gesture. It does not listen to typing in other apps.
+Clackety for Mac plays keyboard and mouse sounds across apps from the macOS menu bar. Clackety for Chrome plays keyboard and optional mouse sounds on all sites or selected sites. Volume and stereo settings apply to previews and typing. Clackety for JavaScript adds keyboard sounds to a web page. It requires Web Audio and a user gesture. It does not listen to typing in other apps.
 
 ## Resources
 
 - [Mac and Chrome privacy policy](${site}privacy)
 - [Help and contact](${site}support)
-- [Add to Chrome](${storeUrl()})
+- [Clackety for Chrome](${storeUrl()})
 - [Clackety for Mac](${site}#mac)
+- [Clackety for JavaScript](${npm})
 - [Interactive demo](${site})
 - [Installation, API, switch names and custom samples](${site}clackety.md)
 - [Full documentation in one file](${site}llms-full.txt)

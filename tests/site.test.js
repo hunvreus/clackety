@@ -39,6 +39,8 @@ test('static page exposes each switch, consistent metadata and Markdown', () => 
   assert.match(files.get('clackety.md'), /npm install clackety/)
   for (const file of ['clackety.md', 'llms.txt']) {
     assert.doesNotMatch(files.get(file), /#customize|Use in Chrome|web editor|coming soon|upcoming/i)
+    for (const platform of ['Mac', 'Chrome', 'JavaScript'])
+      assert.ok(files.get(file).includes('Clackety for ' + platform))
     assert.match(files.get(file), /clackety\.dev\/#mac/)
   }
   for (const id of switches) assert.ok(files.get('clackety.md').includes('`' + id + '`'))

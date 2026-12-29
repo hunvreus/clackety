@@ -4,5 +4,5 @@ export const mousePacks = [
   { id: 'soft', name: 'Logitech MX 620' },
   { id: 'crisp', name: 'Logitech MX Master 3' },
   { id: 'classic', name: 'Classic click' },
-  { id: 'tactile', name: 'Middle button' },
+  { id: 'tactile', name: 'Wheel click' },
 ]

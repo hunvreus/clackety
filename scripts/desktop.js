@@ -31,7 +31,6 @@ if (!universal && process.argv.includes('--swift') && existsSync(destination)) {
   cpSync(destination, app, { recursive: true })
 } else {
   for (const dir of [assets, contents + '/MacOS']) mkdirSync(dir, { recursive: true })
-  for (const name of ['LICENSE', 'NOTICE.md']) copyFileSync(name, assets + '/' + name)
   const icons = stage + '/Clackety.iconset'
   mkdirSync(icons, { recursive: true })
   for (const size of [16, 32, 128, 256, 512]) {
@@ -42,7 +41,6 @@ if (!universal && process.argv.includes('--swift') && existsSync(destination)) {
   }
   run('iconutil', ['-c', 'icns', icons, '-o', assets + '/Clackety.icns'])
   writeFileSync(assets + '/Keyboards.json', JSON.stringify(switches.map(id => ({ id, name: label(id) }))))
-  writeFileSync(assets + '/MousePacks.json', JSON.stringify(mousePacks))
   for (const id of [...switches, ...mousePacks.map(pack => pack.id)]) {
     const { default: pack } = await import('../dist/' + (id === 'orochi' ? id : 'generated/' + id) + '.js')
     writeFileSync(assets + '/' + id + '.json', JSON.stringify(pack.keys))
@@ -51,6 +49,13 @@ if (!universal && process.argv.includes('--swift') && existsSync(destination)) {
       { input: Buffer.from(pack.data, 'base64') })
   }
 }
+for (const name of ['LICENSE', 'NOTICE.md']) copyFileSync(name, assets + '/' + name)
+for (const name of readdirSync('assets/return').filter(name => name.endsWith('.wav')))
+  copyFileSync('assets/return/' + name, assets + '/' + name)
+writeFileSync(assets + '/MousePacks.json', JSON.stringify(mousePacks))
+const font = 'node_modules/@fontsource/instrument-serif/'
+copyFileSync(font + 'files/instrument-serif-latin-400-normal.woff2', assets + '/InstrumentSerif.woff2')
+copyFileSync(font + 'LICENSE', assets + '/FONT-LICENSE.txt')
 const { build } = await import('vite')
 const parser = await build({ configFile: false, logLevel: 'error', build: {
   write: false, lib: { entry: 'desktop/import.js', formats: ['iife'], name: 'PackReader' },

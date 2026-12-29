@@ -1,6 +1,8 @@
 import { mountKeyboard } from '../assets/player.js'
 import { detectInstallation } from './extension.js'
+import { bindTheme } from '../assets/theme.js'
 
+bindTheme()
 mountKeyboard({
   onSwitch(voice) {
     document.getElementById('chosen').textContent = "'" + voice + "'"

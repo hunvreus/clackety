@@ -623,6 +623,29 @@ test('mouse packs switch live without reloading the keyboard', async () => {
   await board.destroy()
 })
 
+test('an imported mouse pack loads once and plays both presses and releases', async () => {
+  let loads = 0
+  const mouseSound = async () => {
+    loads++
+    return { files: ['l', 'lu', 'r', 'ru'].map(s => btoa(s)),
+      keys: { Left: { file: 0, upFile: 1 }, Right: { file: 2, upFile: 3 } } }
+  }
+  const board = clackety({ mouse: true, mouseSound })
+  assert.equal(loads, 0)
+  await board.preloadMouse()
+  board.setMix({ mouseSound, mouseVolume: 0.8 })
+  for (const side of [0, 2]) {
+    await board.playMouse(side, 'down')
+    await board.playMouse(side, 'up')
+  }
+  assert.equal(loads, 1)
+  assert.equal(decodes, 4)
+  assert.equal(played.length, 4)
+  board.setMix({ mouseSound: async () => ({ files: [], keys: {} }) })
+  await assert.rejects(board.preloadMouse())
+  await board.destroy()
+})
+
 test('changing levels on a multi-switch layout reuses its voices and uploaded clips', async () => {
   const board = clackety()
   for (let i = 0; i < 30; i++) {
@@ -691,5 +714,115 @@ test('a failed mouse pack does not silence keyboard presses or manual previews',
   key('KeyA', 'keyup')
   await board.play()
   assert.deepEqual(played, ['tick', 'tock', 'tick'])
+  await board.destroy()
+})
+
+test('Enter layers only the selected recording, preserves pitch and fades the previous tail', async () => {
+  const sources = [], fades = []
+  globalThis.AudioContext = class extends AudioContext {
+    currentTime = 1
+    createGain() {
+      const gain = super.createGain()
+      gain.gain.setValueAtTime = () => {}
+      gain.gain.linearRampToValueAtTime = (...args) => fades.push(args)
+      return gain
+    }
+    createBufferSource() {
+      return { ...node, playbackRate: { value: 1 },
+        start(at) { sources.push({ buffer: this.buffer, rate: this.playbackRate.value, at }) },
+        stop(at) { fades.push(at) },
+      }
+    }
+  }
+  const board = clackety({ target, switch: custom, stereo: 1, tone: 12, pitch: 0, shiftReturnOnly: true })
+  await board.enable()
+  assert.equal(decodes, 2)
+  board.setMix({ ding: true })
+  await board.preload()
+  assert.equal(decodes, 3)
+  for (const modifiers of [{}, { metaKey: true }, { altKey: true }, { ctrlKey: true }]) {
+    key('Enter', 'keydown', { shiftKey: !!Object.keys(modifiers).length, ...modifiers })
+    key('Enter', 'keyup')
+  }
+  assert.equal(sources.length, 8)
+  key('NumpadEnter', 'keydown', { shiftKey: true })
+  key('NumpadEnter', 'keydown', { shiftKey: true, repeat: true })
+  key('NumpadEnter', 'keyup')
+  assert.deepEqual(sources.slice(8), [
+    { buffer: 'tick', rate: 2, at: 0 }, { buffer: 'fLaC', rate: 1, at: 1.015 }, { buffer: 'tock', rate: 2, at: 0 },
+  ])
+  assert.equal(pans.at(-1).value, 0.3)
+  board.setStereo(0)
+  assert.equal(pans.at(-1).value, 0)
+  assert.equal(gains[3].value, 0.75)
+  board.setMix({ returnVolume: 2 })
+  assert.equal(gains[3].value, 2)
+  await board.play('Enter', 'down', Infinity, { shiftKey: true })
+  assert.deepEqual(fades, [[0, 1.03], 1.03])
+  board.setMix({ ding: false })
+  await board.play('Enter', 'down', Infinity, { shiftKey: true })
+  assert.equal(sources.at(-1).buffer, 'tick')
+  assert.throws(() => board.setMix({ returnSound: 'unknown' }), RangeError)
+  assert.throws(() => board.setMix({ returnVolume: 2.1 }), RangeError)
+  await board.destroy()
+})
+
+test('an optional Enter recording never blocks typing, plays stale audio or overrides a mute', async () => {
+  const pending = Promise.withResolvers()
+  const started = Promise.withResolvers()
+  const decode = AudioContext.prototype.decodeAudioData
+  let attempts = 0
+  AudioContext.prototype.decodeAudioData = function (bytes) {
+    if (bytes.byteLength < 100) return decode.call(this, bytes)
+    attempts++
+    started.resolve()
+    if (attempts === 1) return pending.promise
+    if (attempts === 2) return Promise.reject(Error('bad recording'))
+    return 'current'
+  }
+  const board = clackety({ switch: custom, target })
+  await board.enable()
+  board.setMix({ returnSound: 'glass' })
+  await board.play('Enter', 'down', 150)
+  assert.deepEqual(played, ['tick'])
+  await started.promise
+  board.setMix({ returnSound: 'pop' })
+  await board.preload()
+  await board.preload()
+  pending.resolve('stale')
+  await new Promise(resolve => setImmediate(resolve))
+  board.setVolume(0)
+  await board.play('Enter')
+  board.setVolume(1)
+  await board.setSwitch({ base: 'topre', overrides: { Enter: { muted: true } } })
+  await board.play('Enter')
+  assert.ok(!played.includes('current'))
+  await board.setSwitch(custom)
+  await board.play('Enter')
+  assert.equal(played.at(-1), 'current')
+  await board.destroy()
+})
+
+test('mouse release follows legacy mixes until set independently', async () => {
+  const board = clackety({ mouse: true, releaseVolume: 0.2 })
+  await board.playMouse()
+  assert.equal(gains[4].value, 0.2)
+  board.setMix({ mouseReleaseVolume: 0.6, releaseVolume: 0 })
+  assert.equal(gains[2].value, 0)
+  assert.equal(gains[4].value, 0.6)
+  assert.throws(() => board.setMix({ mouseReleaseVolume: -1 }), RangeError)
+  await board.destroy()
+})
+
+test('a legacy override missing from a partial keyboard uses the base strike and release', async () => {
+  const board = clackety({ switch: { base: 'topre', imported: {
+    files: [btoa('snap')], keys: { KeyA: { file: 0 } },
+  }, overrides: { KeyB: { voice: 'imported' }, KeyC: { voice: 'imported', muted: true } } } })
+  for (const code of ['KeyB', 'KeyC']) {
+    await board.play(code)
+    await board.play(code, 'up')
+  }
+  assert.equal(played.length, 2)
+  assert.ok(played.every(sample => sample !== 'snap'))
   await board.destroy()
 })

@@ -30,8 +30,12 @@ struct Preferences: Codable {
     var keyboardVolume = 1.0, mouseVolume = 1.0, release = 0.75
     var mouseSound: String?
     var mouseRelease: Double?
+    var returnSound = ReturnSound.typewriter
+    var returnVolume = 0.75
+    var shiftReturnOnly = false
     var mouse = false, ding = false, modifiers = true, soften = false
     var muteMic = false, muteMedia = false, shortcuts = false, enabled = false
+    var bindings = Shortcut.defaults
     var until = Date.distantPast
     var output = ""
 
@@ -46,6 +50,7 @@ struct Preferences: Codable {
         keyboardVolume = bound(keyboardVolume, 0, 1.5)
         mouseVolume = bound(mouseVolume, 0, 1.5)
         release = bound(release, 0, 1.5)
+        returnVolume = bound(returnVolume, 0, 2)
         mouseRelease = mouseRelease.map { bound($0, 0, 1.5) }
     }
 }
@@ -71,12 +76,16 @@ extension Preferences {
         mouseRelease = saved(.mouseRelease, mouseRelease)
         mouse = saved(.mouse, mouse)
         ding = saved(.ding, ding)
+        returnSound = saved(.returnSound, returnSound)
+        returnVolume = saved(.returnVolume, returnVolume)
+        shiftReturnOnly = saved(.shiftReturnOnly, shiftReturnOnly)
         modifiers = saved(.modifiers, modifiers)
         soften = saved(.soften, soften)
         muteMic = saved(.muteMic, muteMic)
         muteMedia = saved(.muteMedia, muteMedia)
         shortcuts = saved(.shortcuts, shortcuts)
         enabled = saved(.enabled, enabled)
+        bindings = saved(.bindings, bindings).filter { ShortcutAction(rawValue: $0.key) != nil && $0.value.valid }
         until = saved(.until, until)
         output = saved(.output, output)
     }
@@ -86,17 +95,17 @@ final class Model: ObservableObject {
     let choices: [Choice]
     private let input = Playback()
     private var hotKeys: HotKeys?
-    @Published private(set) var shortcutConflict = false
-    private var authorization = InputAuthorization(
-        requested: UserDefaults.standard.bool(forKey: "requestedInput"),
-        granted: CGPreflightListenEventAccess, request: CGRequestListenEventAccess)
+    @Published private(set) var shortcutConflicts = Set<Int>()
+    private let defaults: UserDefaults
+    private var authorization: InputAuthorization
     @Published private(set) var waitingForAccess = false
-    private var output: Output? { didSet { updatePlayback() } }
+    @Published private var output: Output? { didSet { updatePlayback() } }
     @Published private(set) var keyboard: Keyboard? { didSet { updatePlayback() } }
     private var clicks: Bank? { didSet { updatePlayback() } }
     private var catalog: Catalog { Catalog(choices: choices, keyboards: keyboards, mice: mice) }
-    private let keyboardLoader = PackLoader(), mouseLoader = PackLoader(), previewLoader = PackLoader()
+    private let keyboardLoader = PackLoader(), mouseLoader = PackLoader()
     @Published private(set) var pendingVoice: String?
+    @Published private(set) var pendingMouse: String?
     @Published private(set) var loadingKey = false
     @Published private(set) var importing = false
     private var saveWork: DispatchWorkItem?
@@ -128,26 +137,41 @@ final class Model: ObservableObject {
             let work = DispatchWorkItem { [weak self] in self?.savePreferences() }
             saveWork = work
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.2, execute: work)
-            if oldValue.shortcuts != prefs.shortcuts { configureShortcuts() }
-            if oldValue.mouse && !prefs.mouse { mouseLoader.cancel() }
+            if oldValue.shortcuts != prefs.shortcuts || oldValue.bindings != prefs.bindings { configureShortcuts() }
         }
     }
-    var live: Bool { monitoring && !sleeping && !busy && !media }
+    var missingOutput: Bool { !prefs.output.isEmpty && deviceID == 0 }
+    var live: Bool { monitoring && !sleeping && !busy && !media && !missingOutput }
+    var audible: Bool { live && !secureInput && output != nil && prefs.volume > 0 }
+    var status: String {
+        if waitingForAccess { return "Input Monitoring required" }
+        if let reason = pauseReason ?? manualPause { return reason }
+        if !error.isEmpty { return error }
+        return monitoring ? "On" : "Off"
+    }
     var available: [Choice] { choices + keyboards }
+    var manualPause: String? {
+        guard sleeping else { return nil }
+        return prefs.until == .distantFuture ? "Paused" : "Paused until " + prefs.until.formatted(date: .omitted, time: .shortened)
+    }
     var pauseReason: String? {
-        if sleeping { return "Asleep until " + prefs.until.formatted(date: .omitted, time: .shortened) }
-        if busy { return "Microphone in use" }
-        if media { return "Another app is using audio" }
+        if missingOutput { return "Output disconnected" }
+        if sleeping { return nil }
+        if busy { return "Paused while the microphone is in use" }
+        if media { return "Paused while another app uses audio" }
         if monitoring && secureInput { return "macOS Secure Keyboard Entry is on" }
+        if prefs.volume == 0 { return "Master volume is 0%" }
+        if monitoring && prefs.keyboardVolume == 0 { return "Keyboard volume is 0%" }
         return nil
     }
 
     private func updatePlayback() {
-        input.update(PlaybackState(output: output, keyboard: keyboard, clicks: clicks, prefs: prefs, live: live))
+        input.update(PlaybackState(output: output, keyboard: keyboard, clicks: clicks,
+                                  accents: prefs.ding ? Bank.returnSounds : nil, prefs: prefs, live: live))
     }
 
     func savePreferences() {
-        if let data = try? JSONEncoder().encode(prefs) { UserDefaults.standard.set(data, forKey: "mix") }
+        if let data = try? JSONEncoder().encode(prefs) { defaults.set(data, forKey: "mix") }
     }
 
     deinit {
@@ -156,9 +180,12 @@ final class Model: ObservableObject {
         if let activationObserver { NSWorkspace.shared.notificationCenter.removeObserver(activationObserver) }
     }
 
-    init() {
+    init(defaults: UserDefaults = .standard, authorization: InputAuthorization? = nil) {
+        self.defaults = defaults
+        self.authorization = authorization ?? InputAuthorization(requested: defaults.bool(forKey: "requestedInput"),
+            granted: CGPreflightListenEventAccess, request: CGRequestListenEventAccess)
         choices = (try? resource("Keyboards")) ?? []
-        var initial = (try? JSONDecoder().decode(Preferences.self, from: UserDefaults.standard.data(forKey: "mix") ?? Data())) ?? Preferences()
+        var initial = (try? JSONDecoder().decode(Preferences.self, from: defaults.data(forKey: "mix") ?? Data())) ?? Preferences()
         initial.sanitize()
         prefs = initial
         if !mice.contains(where: { $0.id == mouseID }) { prefs.mouseSound = nil }
@@ -205,13 +232,18 @@ final class Model: ObservableObject {
             input.stop()
             monitoring = false
             configureShortcuts()
-            error = "Input monitoring interrupted. Retrying…"
         }
+        // Distinguish revoked access from a temporary tap failure. Never ask
+        // macOS for permission during background recovery.
         if prefs.enabled && !monitoring && Date() >= inputRetryAt {
             if authorization.canStart(userInitiated: false) {
                 startListening()
                 return
-            } else if !waitingForAccess { waitingForAccess = true }
+            }
+            if !waitingForAccess {
+                waitingForAccess = true
+                error = ""
+            }
         }
         let stalled = live && Date() >= retryAt && (output == nil || health.stalled)
         if wasLive != live || stalled {
@@ -248,8 +280,11 @@ final class Model: ObservableObject {
     func refreshDevices() {
         let next = Device.outputs()
         if next != devices { devices = next }
-        // A temporarily disconnected device falls back to System default.
-        // Keep its UID so reconnecting restores the user's selection.
+        // An explicitly selected route must never spill to another device.
+        if missingOutput {
+            if output != nil { restart() }
+            return
+        }
         if let output {
             if output.device != deviceID || (deviceID == 0 && output.resolvedDevice != Device.output) { restart() }
         } else if live { startOutput() }
@@ -263,23 +298,36 @@ final class Model: ObservableObject {
         restart()
     }
 
+    private var recordingShortcut = false
+
+    func setRecordingShortcut(_ active: Bool) {
+        recordingShortcut = active
+        configureShortcuts()
+    }
+
     private func configureShortcuts() {
         hotKeys = nil
-        input.setShortcuts(false)
-        shortcutConflict = false
-        guard prefs.shortcuts && monitoring else { return }
-        hotKeys = HotKeys { [weak self] id in
+        input.setShortcuts([])
+        // A registered global shortcut would otherwise fire before the
+        // recorder can see that combination.
+        guard !recordingShortcut else { return }
+        guard prefs.shortcuts && monitoring else {
+            if !shortcutConflicts.isEmpty { shortcutConflicts = [] }
+            return
+        }
+        hotKeys = HotKeys(prefs.bindings) { [weak self] id in
             guard let self else { return }
             switch id {
-            case 40: self.sleep(self.sleeping ? 0 : 15)
+            case 40: self.pauseOrResume()
             case 43: self.cycle(-1)
             case 47: self.cycle(1)
             case 46: self.prefs.mouse.toggle()
             default: break
             }
         }
-        input.setShortcuts(hotKeys != nil)
-        shortcutConflict = hotKeys == nil
+        input.setShortcuts(hotKeys?.registration.active ?? [])
+        let conflicts = hotKeys?.registration.conflicts ?? Set(prefs.bindings.keys)
+        if shortcutConflicts != conflicts { shortcutConflicts = conflicts }
     }
 
     func enable() {
@@ -289,7 +337,7 @@ final class Model: ObservableObject {
         inputRetryAt = .distantPast
         error = ""
         let allowed = authorization.canStart(userInitiated: true)
-        if authorization.requested { UserDefaults.standard.set(true, forKey: "requestedInput") }
+        if authorization.requested { defaults.set(true, forKey: "requestedInput") }
         if allowed { startListening() }
         else { waitingForAccess = true }
     }
@@ -309,7 +357,7 @@ final class Model: ObservableObject {
             inputFailures += 1
             if inputFailures < 4 {
                 inputRetryAt = Date().addingTimeInterval(Double(1 << (inputFailures - 1)))
-                error = "Input monitoring interrupted. Retrying…"
+                error = "Input Monitoring interrupted. Retrying…"
             } else {
                 prefs.enabled = false
                 error = "Couldn’t start listening. Turn Clackety on to try again."
@@ -331,6 +379,24 @@ final class Model: ObservableObject {
         error = ""
         restart()
     }
+    func resetSoundSettings() {
+        var restored = Preferences()
+        restored.voice = prefs.voice
+        restored.mouseSound = prefs.mouseSound
+        restored.output = prefs.output
+        restored.enabled = prefs.enabled
+        restored.until = prefs.until
+        restored.shortcuts = prefs.shortcuts
+        restored.bindings = prefs.bindings
+        prefs = restored
+        tick()
+    }
+
+    func pauseOrResume() {
+        prefs.until = sleeping ? .distantPast : .distantFuture
+        tick()
+    }
+
     func sleep(_ minutes: Int) {
         prefs.until = Date().addingTimeInterval(Double(minutes) * 60)
         tick()
@@ -341,7 +407,7 @@ final class Model: ObservableObject {
         if live { startOutput() }
     }
     private func startOutput() {
-        guard output == nil else { return }
+        guard output == nil, !missingOutput else { return }
         do {
             output = try Output(device: deviceID)
             retryAt = .distantPast
@@ -353,9 +419,10 @@ final class Model: ObservableObject {
     }
 
     var edits: [String: Assignment] { keyboard?.edits ?? [:] }
+    var savedEditCount: Int { (originalKeyboard ?? keyboard)?.edits.count ?? 0 }
     private func savedEdits(_ id: String) -> [String: Assignment] {
         let saved = (try? JSONDecoder().decode([String: Assignment].self,
-            from: UserDefaults.standard.data(forKey: "keys." + id) ?? Data())) ?? [:]
+            from: defaults.data(forKey: "keys." + id) ?? Data())) ?? [:]
         let known = Set(available.map(\.id))
         return saved.compactMapValues { original in
             var edit = original
@@ -385,22 +452,72 @@ final class Model: ObservableObject {
 
     func isMuted(_ code: String) -> Bool { keySettings(code).muted == true }
 
-    private func commit(_ next: Keyboard, key: String) {
-        // An unavailable pack on another key may be restored later. Only
-        // change the one entry the user edited, even after a partial restore.
-        var saved = savedEdits(prefs.voice)
-        saved[key] = next.edits[key]
-        if let data = try? JSONEncoder().encode(saved) {
-            UserDefaults.standard.set(data, forKey: "keys." + prefs.voice)
+    struct KeyChange {
+        let code: String
+        let previous: Assignment?
+    }
+    @Published private(set) var history = [KeyChange]()
+    // The live keyboard previews the draft. Keep the original banks for
+    // instant cancellation, even when a replacement sound is still loading.
+    @Published private var originalKeyboard: Keyboard?
+    @Published private(set) var keyIssue = ""
+    var editingKeys: Bool { originalKeyboard != nil }
+
+    func beginKeyEditing() {
+        guard !editingKeys, pendingVoice == nil, !importing else { return }
+        originalKeyboard = keyboard
+    }
+
+    func finishKeyEditing(save: Bool) {
+        guard let original = originalKeyboard else { return }
+        if save {
+            guard !loadingKey else { return }
+            // Preserve unavailable assignments that were skipped during restore.
+            var saved = savedEdits(prefs.voice)
+            for code in Set(original.edits.keys).union(edits.keys) where original.edits[code] != edits[code] {
+                saved[code] = edits[code]
+            }
+            if original.edits != edits {
+                guard let data = try? JSONEncoder().encode(saved) else {
+                    keyIssue = "Couldn’t save these key changes."
+                    return
+                }
+                defaults.set(data, forKey: "keys." + prefs.voice)
+            }
+        } else {
+            keyboardLoader.cancel()
+            loadingKey = false
+            cancelPreview()
+            keyboard = original
+        }
+        originalKeyboard = nil
+        history.removeAll()
+        keyIssue = ""
+    }
+
+    func undoKey() {
+        guard let change = history.last else { return }
+        setKey(change.code, edit: change.previous, undo: true)
+    }
+    private func updateDraft(_ next: Keyboard, key: String, undo: Bool) {
+        if undo { history.removeLast() }
+        else if edits[key] != next.edits[key] {
+            if history.count == 50 { history.removeFirst() }
+            history.append(KeyChange(code: key, previous: edits[key]))
         }
         keyboard = next
-        error = ""
-        if !isMuted(key) { preview(key: key) }
+        keyIssue = ""
+        if !isMuted(key) { auditionEdit(key) }
         else { cancelPreview() }
     }
 
-    func setKey(_ code: String, edit: Assignment?) {
-        guard var next = keyboard, !loadingKey, pendingVoice == nil, !importing else { return }
+    func auditionEdit(_ code: String) {
+        guard canAutoplay(mouse: false), !missingOutput, !isMuted(code) else { return }
+        preview(key: code)
+    }
+
+    func setKey(_ code: String, edit: Assignment?, undo: Bool = false) {
+        guard editingKeys, var next = keyboard, !loadingKey else { return }
         var changes = edits
         var normalized = edit
         if normalized?.voice == prefs.voice { normalized?.voice = nil }
@@ -414,8 +531,8 @@ final class Model: ObservableObject {
         if next.hasSource(normalized) {
             do {
                 try next.apply(changes, load: files.bank)
-                commit(next, key: code)
-            } catch { self.error = "Could not apply the key settings." }
+                updateDraft(next, key: code, undo: undo)
+            } catch { keyIssue = "Couldn’t apply the key settings." }
             return
         }
         loadingKey = true
@@ -426,58 +543,130 @@ final class Model: ObservableObject {
         }) { [weak self] result in
             guard let self else { return }
             self.loadingKey = false
-            do { self.commit(try result.get(), key: code) }
-            catch { self.error = "Could not load this key sound." }
+            do { self.updateDraft(try result.get(), key: code, undo: undo) }
+            catch { self.keyIssue = "Couldn’t load this key sound." }
         }
     }
 
-    func choose(_ id: String) {
-        guard !importing, !loadingKey else { return }
-        let files = catalog, changes = savedEdits(id)
-        pendingVoice = id
+    func selectedPack(mouse: Bool) -> String {
+        mouse ? (pendingMouse ?? mouseID) : (pendingVoice ?? prefs.voice)
+    }
+
+    func cycle(_ step: Int, mouse: Bool = false, autoplay: Bool = false) {
+        let list = mouse ? mice : available
+        let current = selectedPack(mouse: mouse)
+        guard let i = list.firstIndex(where: { $0.id == current }) else { return }
+        choose(list[(i + list.count + step) % list.count].id, mouse: mouse, autoplay: autoplay)
+    }
+
+    func choose(_ id: String, mouse: Bool = false, autoplay: Bool = false) {
+        guard !importing, !editingKeys, !id.isEmpty else { return }
         cancelPreview()
-        keyboardLoader.load({
-            try files.keyboard(id, changes: changes)
+        // A newer selection or manual preview takes precedence, even if the
+        // two pack loaders finish in a different order.
+        let request = previewID
+        let files = catalog
+        if mouse {
+            pendingMouse = id
+            mouseLoader.load({ try files.mouse(id) }) { [weak self] result in
+                guard let self else { return }
+                self.pendingMouse = nil
+                do {
+                    self.clicks = try result.get()
+                    self.prefs.mouseSound = id
+                    self.error = ""
+                    if autoplay { self.previewSelection(request, mouse: true) }
+                } catch { self.error = "Couldn’t load this mouse sound." }
+            }
+        } else {
+            let changes = savedEdits(id)
+            pendingVoice = id
+            keyboardLoader.load({ try files.keyboard(id, changes: changes) }) { [weak self] result in
+                guard let self else { return }
+                self.pendingVoice = nil
+                do {
+                    self.keyboard = try result.get()
+                    self.prefs.voice = id
+                    self.error = self.edits == changes ? "" : "Some keys are using their original sounds because a pack is unavailable."
+                    if autoplay { self.previewSelection(request, mouse: false) }
+                } catch { self.error = "Couldn’t load this keyboard." }
+            }
+        }
+    }
+
+    private func previewSelection(_ request: Int, mouse: Bool) {
+        guard request == previewID, canAutoplay(mouse: mouse) else { return }
+        preview(mouse: mouse)
+    }
+
+    private func canAutoplay(mouse: Bool) -> Bool {
+        !sleeping && !busy && !media && !secureInput && prefs.volume > 0
+            && (mouse ? prefs.mouseVolume : prefs.keyboardVolume) > 0
+    }
+
+    func selectReturnSound(_ sound: ReturnSound?) {
+        var next = prefs
+        next.ding = sound != nil
+        if let sound { next.returnSound = sound }
+        prefs = next
+        if sound != nil { auditionEdit("Enter") }
+    }
+
+    @Published var keyboardIssue = ""
+    @Published var mouseIssue = ""
+    func reportPackIssue(_ message: String, mouse: Bool) {
+        if mouse { mouseIssue = message } else { keyboardIssue = message }
+    }
+
+    func remove(_ item: Choice, mouse: Bool) {
+        guard !editingKeys, pendingVoice == nil, !importing,
+              (mouse ? mice : keyboards).contains(where: { $0.id == item.id }),
+              item.id.hasPrefix(mouse ? "Mouse-" : "Keyboard-") || (!mouse && item.id == "custom") else { return }
+        if !mouse, let owner = available.first(where: { source in
+            source.id != item.id && savedEdits(source.id).values.contains { $0.voice == item.id }
+        }) {
+            keyboardIssue = "“" + owner.name + "” uses this pack. Reset its linked keys before removing it."
+            return
+        }
+        let replaceMouse = mouse && mouseID == item.id
+        let replaceKeyboard = !mouse && prefs.voice == item.id
+        let files = catalog
+        let fallback = Preferences().voice
+        let changes = savedEdits(fallback)
+        mouseLoader.cancel()
+        pendingMouse = nil
+        cancelPreview()
+        importing = true
+        importer.load({ () -> (Keyboard?, Bank?) in
+            let next = replaceKeyboard ? try files.keyboard(fallback, changes: changes) : nil
+            let clicks = replaceMouse ? try files.mouse("orochi") : nil
+            try FileManager.default.removeItem(at: Packs.url(item.id))
+            return (next, clicks)
         }) { [weak self] result in
             guard let self else { return }
-            self.pendingVoice = nil
+            self.importing = false
             do {
-                self.keyboard = try result.get()
-                self.prefs.voice = id
-                self.error = self.edits == changes ? "" : "Some keys are using their original sounds because a pack is unavailable."
-            } catch { self.error = "Could not load this keyboard." }
-        }
-    }
-
-    func cycle(_ step: Int) {
-        let list = available
-        guard let i = list.firstIndex(where: { $0.id == (pendingVoice ?? prefs.voice) }) else { return }
-        choose(list[(i + list.count + step) % list.count].id)
-    }
-
-    func chooseMouse(_ id: String) {
-        guard !importing else { return }
-        mouseLoader.cancel()
-        cancelPreview()
-        if id.isEmpty { prefs.mouse = false; return }
-        if id == mouseID { prefs.mouse = true; return }
-        let files = catalog
-        mouseLoader.load({ try files.mouse(id) }) { [weak self] result in
-            guard let self else { return }
-            do {
-                self.clicks = try result.get()
-                self.prefs.mouseSound = id
-                self.prefs.mouse = true
-                self.error = ""
-            } catch { self.error = "Could not load this mouse sound." }
+                let (next, clicks) = try result.get()
+                self.reportPackIssue("", mouse: mouse)
+                if mouse {
+                    if let clicks { self.clicks = clicks; self.prefs.mouseSound = nil }
+                    self.mice.removeAll { $0.id == item.id }
+                } else {
+                    if let next { self.keyboard = next; self.prefs.voice = fallback }
+                    self.keyboards.removeAll { $0.id == item.id }
+                    self.defaults.removeObject(forKey: "keys." + item.id)
+                }
+            } catch { self.reportPackIssue("Couldn’t remove this pack.", mouse: mouse) }
         }
     }
 
     private let importer = PackLoader()
     private let exportQueue = DispatchQueue(label: "dev.clackety.exports", qos: .userInitiated)
     func exportKeyboard() {
-        guard let keyboard, !importing, !loadingKey, pendingVoice == nil else { return }
+        guard let keyboard, !importing, !editingKeys, pendingVoice == nil else { return }
+        keyboardIssue = ""
         let panel = NSSavePanel()
+        panel.message = "Includes sounds and key edits for Clackety on Mac and Chrome. Playback settings stay on this Mac."
         let name = available.first { $0.id == prefs.voice }?.name ?? "My keyboard"
         panel.nameFieldStringValue = name + ".clackety"
         panel.allowedContentTypes = [.clacketyKeyboard]
@@ -491,14 +680,14 @@ final class Model: ObservableObject {
             let result = Result { try keyboard.export(name: title).write(to: url, options: .atomic) }
             DispatchQueue.main.async { [weak self] in
                 do { try result.get() }
-                catch SoundError.tooLarge { self?.error = "This keyboard is too large. Use less than 8.5 MB including audio." }
-                catch { self?.error = "Could not export this keyboard." }
+                catch SoundError.tooLarge { self?.keyboardIssue = "This keyboard is too large. The limit is 8.5 MB including audio." }
+                catch { self?.keyboardIssue = "Couldn’t export this keyboard." }
             }
         }
     }
 
     func importPack(mouse: Bool) {
-        guard !importing, !loadingKey, pendingVoice == nil else { return }
+        guard !importing, !editingKeys, pendingVoice == nil else { return }
         let panel = NSOpenPanel()
         panel.allowedContentTypes = mouse ? [.zip] : [.clacketyKeyboard, .json, .zip]
         panel.message = mouse ? "Choose a Mechvibes or Thock mouse ZIP." : "Choose a Clackety keyboard (.clackety or .json) or a Mechvibes or Thock ZIP."
@@ -507,12 +696,14 @@ final class Model: ObservableObject {
     }
 
     func importFile(_ url: URL, mouse: Bool = false) {
-        guard !importing, !loadingKey, pendingVoice == nil else {
+        guard !editingKeys else { return }
+        guard !importing, pendingVoice == nil else {
             error = "Wait for the current keyboard to load, then open this file again."
             return
         }
+        reportPackIssue("", mouse: mouse)
         importing = true
-        if mouse { mouseLoader.cancel() }
+        if mouse { mouseLoader.cancel(); pendingMouse = nil }
         cancelPreview()
         let builtins = choices
         importer.load({ () -> (Choice, Bank) in
@@ -537,54 +728,44 @@ final class Model: ObservableObject {
                     self.mice.append(choice)
                     self.clicks = bank
                     self.prefs.mouseSound = choice.id
-                    self.prefs.mouse = true
                 } else {
                     self.keyboards.append(choice)
                     self.keyboard = Keyboard(base: bank)
                     self.prefs.voice = choice.id
                 }
-                self.error = ""
+            } catch SoundError.duplicate(let name) {
+                self.reportPackIssue("“" + name + "” is already in your library.", mouse: mouse)
             } catch SoundError.invalidTiming(let key) {
-                self.error = "Check the audio timing for " + keyLabel(String(key.prefix(32))) + " in this pack."
+                self.reportPackIssue("Check the audio timing for " + keyLabel(String(key.prefix(32))) + " in this pack.", mouse: mouse)
             } catch SoundError.unsupportedOgg {
-                self.error = "This Ogg file needs Vorbis audio. WAV, FLAC and MP3 also work."
+                self.reportPackIssue("This Ogg file needs Vorbis audio. WAV, FLAC and MP3 also work.", mouse: mouse)
             } catch SoundError.tooLarge {
-                self.error = "Use a keyboard under 8.5 MB including audio."
+                self.reportPackIssue("This pack exceeds the 8.5 MB limit.", mouse: mouse)
             } catch {
-                self.error = url.pathExtension.lowercased() == "zip"
+                let message = url.pathExtension.lowercased() == "zip"
                     ? "Couldn’t import this ZIP. Check the format and use up to 6 MB of audio."
                     : "Couldn’t open this keyboard. Choose a valid Clackety file under 8.5 MB."
+                self.reportPackIssue(message, mouse: mouse)
             }
         }
     }
 
     private func cancelPreview() {
         previewID += 1
-        previewLoader.cancel()
     }
 
-    func previewMouse(_ id: String) {
+    func preview(mouse: Bool = false, key: String? = nil) {
         cancelPreview()
-        if id == mouseID { preview(mouse: true); return }
-        let files = catalog
-        previewLoader.load({ try files.mouse(id) }) { [weak self] result in
-            guard let self else { return }
-            do { self.preview(mouse: true, audition: try result.get()) }
-            catch { self.error = "Could not preview the clicks." }
-        }
-    }
-
-    func preview(mouse: Bool = false, key: String? = nil, audition: Bank? = nil) {
-        cancelPreview()
+        guard !missingOutput else { return }
         startOutput()
         let id = previewID
-        let sequence: [String] = key.map { [$0] } ?? (mouse ? ["Left", "Right"] : ["KeyA", "KeyS", "Space", "KeyK", "Enter"])
+        let sequence = key.map { [$0] } ?? (mouse ? ["Left", "Right"] : keyboard?.previewKeys ?? [])
         for (index, code) in sequence.enumerated() {
             for down in [true, false] {
                 let delay: Double = Double(index) * (mouse ? 0.25 : 0.115) + (down ? 0.0 : 0.075)
                 DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
                     guard let self, self.previewID == id else { return }
-                    self.input.preview(code, down, mouse ? (index == 0 ? -0.5 : 0.5) : nil, audition: audition)
+                    self.input.preview(code, down, mouse ? (index == 0 ? -0.5 : 0.5) : nil)
                 }
             }
         }

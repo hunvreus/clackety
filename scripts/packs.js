@@ -187,13 +187,24 @@ const mice = mousePacks.map(({ id }) => {
   const path = id === 'orochi' ? id : 'generated/' + id
   return `  '${id}': () => import('./${path}.js'),`
 })
+const accents = readdirSync('assets/return').filter(file => /^return-[a-z-]+\.wav$/.test(file)).sort().map(file => {
+  const id = file.slice(7, -4)
+  const samples = pcm(readFileSync('assets/return/' + file), 48000, 1)
+  writeMono('return-' + id, samples, { Enter: { down: [[0, samples.length]] } }, 48000)
+  return `  '${id}': () => import('./generated/return-${id}.js'),`
+})
 writeFileSync('src/catalog.ts', 'export const catalog = {\n' + loaders.join('\n') + '\n}\n' +
-  'export const mice = {\n' + mice.join('\n') + '\n}\n')
+  'export const mice = {\n' + mice.join('\n') + '\n}\n' +
+  'export const accents = {\n' + accents.join('\n') + '\n}\n')
 
 for (const { id: name } of mousePacks) {
   if (name === 'orochi') continue
   const { pcm, keys, sampleRate } = recordedClick(name, file => execFileSync('ffmpeg', ['-v', 'error', '-i', file,
       '-ar', '48000', '-ac', '1', '-f', 's16le', '-']))
+  writeMono(name, pcm, keys, sampleRate)
+}
+
+function writeMono(name, pcm, keys, sampleRate) {
   const data = execFileSync('ffmpeg', ['-v', 'error', '-f', 's16le', '-ar', String(sampleRate),
     '-ac', '1', '-i', '-', '-bitexact', '-metadata_header_padding', '0', '-f', 'flac', '-'],
     { input: pcm }).toString('base64')

@@ -1,70 +1,64 @@
 <!doctype html>
 <html lang="en">
   <meta charset="utf-8" />
+  <meta name="theme-color" content="#f5f5f7" />
   <title>Clackety</title>
+  <script src="theme.js"></script>
   <link rel="stylesheet" href="popup.css" />
   <header>
     <h1>Clackety</h1>
-    <label class="power">
-      <input id="power" disabled type="checkbox" role="switch" aria-label="Clackety sounds" />
-      <span aria-hidden="true"></span>
-    </label>
-  </header>
-  <main>
-    <div class="controls">
-      <div>
-        <div class="row">
-          <label for="voice">Keyboard</label>
-          <a href="editor.html" target="_blank" rel="noopener">Import or edit <!-- icon:external --></a>
-        </div>
-        <div class="keyboard">
-          <select id="voice" disabled>
-            <!-- switches -->
-          </select>
-          <button id="play" disabled aria-label="Play sample"><!-- icon:play --></button>
-        </div>
-      </div>
-      <div class="mix">
-        <label for="volume">Volume</label>
-        <input type="range" id="volume" min="0" max="200" disabled />
-        <span id="percent" aria-hidden="true"></span>
-      </div>
-      <label class="row" for="mouse">Mouse clicks
-        <input id="mouse" type="checkbox" role="switch" disabled />
-      </label>
-      <div class="row">
-        <label for="sleep">Sleep</label>
-        <select id="sleep" disabled>
-          <option value="0">Off</option>
-          <option id="until" value="until" hidden disabled></option>
-          <option value="5">5 minutes</option>
-          <option value="15">15 minutes</option>
-          <option value="30">30 minutes</option>
-          <option value="60">1 hour</option>
-        </select>
-      </div>
-      <div class="row site-mode">
-        <label for="mode">Play on</label>
-        <select id="mode" disabled>
-          <option value="some">Some sites</option>
-          <option value="all">All sites</option>
-        </select>
+    <div class="pause">
+      <button id="sleep" class="button" aria-haspopup="menu" aria-controls="durations" aria-expanded="false" disabled>
+        <span id="pause-label">Pause</span>
+      </button>
+      <div id="durations" role="menu" aria-label="Pause sounds" hidden>
+        <button role="menuitem" tabindex="-1" id="resume" value="0" hidden>Resume</button>
+        <button role="menuitem" tabindex="-1" value="5">For 5 Minutes</button>
+        <button role="menuitem" tabindex="-1" value="15">For 15 Minutes</button>
+        <button role="menuitem" tabindex="-1" value="30">For 30 Minutes</button>
+        <button role="menuitem" tabindex="-1" value="60">For 1 Hour</button>
       </div>
     </div>
-    <section id="sites" aria-label="Selected sites" hidden>
-      <div class="list">
-        <p id="empty">No sites selected</p>
-        <ul id="saved"></ul>
-      </div>
-      <button id="restore" hidden>Restore site access</button>
-      <button id="add"><!-- icon:add --> Add this site</button>
-    </section>
-    <template id="remove"><button class="remove"><!-- icon:remove --></button></template>
-    <output id="status" role="status"></output>
+    <input id="power" disabled type="checkbox" role="switch" aria-label="Enable Clackety" title="Enable Clackety" />
+  </header>
+  <main>
+    <div class="row">
+      <label for="volume" title="Master volume"><!-- icon:speaker --></label>
+      <span class="gain"><input type="range" id="volume" aria-label="Master volume" min="0" max="200" disabled /></span>
+      <span id="percent" aria-hidden="true"></span>
+    </div>
+    <div class="row">
+      <label for="voice" title="Keyboard"><!-- icon:keyboard --></label>
+      <select id="voice" aria-label="Keyboard" disabled><!-- switches --></select>
+      <button id="play" class="button listen" disabled aria-label="Preview keyboard" title="Preview keyboard"><!-- icon:play --></button>
+    </div>
+    <div class="row">
+      <label for="mouseSound" title="Mouse sound"><!-- icon:mouse --></label>
+      <select id="mouseSound" aria-label="Mouse sound" disabled><!-- mice --></select>
+      <button id="test-mouse" class="button listen" disabled aria-label="Preview mouse clicks" title="Preview mouse clicks"><!-- icon:play --></button>
+      <input id="mouse" type="checkbox" role="switch" aria-label="Play mouse clicks" title="Play mouse clicks" disabled />
+    </div>
   </main>
-  <footer class="row">
-    <button id="options"><!-- icon:settings -->Sound settings</button>
-    <span hidden>Toggle <kbd id="shortcut"></kbd></span>
+  <footer>
+    <button id="options"><!-- icon:settings -->Settings…</button>
+    <div class="site-mode">
+      <label for="mode">Play on</label>
+      <select id="mode" disabled>
+        <option value="some">Some sites</option>
+        <option value="all">All sites</option>
+      </select>
+    </div>
   </footer>
+  <section id="sites" aria-label="Selected sites" hidden>
+    <div class="list">
+      <p id="empty" role="status"></p>
+      <ul id="saved"></ul>
+    </div>
+    <p id="access-note" role="status" hidden></p>
+    <button class="button" id="restore" hidden>Restore site access</button>
+    <button class="button" id="add"><!-- icon:add --> Add this site</button>
+  </section>
+  <template id="remove"><button class="remove"><!-- icon:remove --></button></template>
+  <output id="status" role="status"></output>
   <script type="module" src="popup.js"></script>
 </html>

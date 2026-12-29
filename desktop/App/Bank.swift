@@ -2,8 +2,8 @@ import AVFoundation
 import Darwin
 import CVorbis
 
-enum SoundError: Error { case invalid, invalidTiming(String), unavailable, unsupportedOgg, tooLarge, status(OSStatus) }
-struct Choice: Decodable, Identifiable {
+enum SoundError: Error { case invalid, duplicate(String), invalidTiming(String), unavailable, unsupportedOgg, tooLarge, status(OSStatus) }
+struct Choice: Decodable, Identifiable, Equatable {
     let id: String
     let name: String
 }
@@ -30,6 +30,12 @@ struct Layout: Codable {
     var overrides: [String: Assignment] = [:]
     var imported: Imported?
 }
+enum ReturnSound: String, CaseIterable, Codable {
+    case typewriter, smallBell = "small-bell", glass, ceramic, woodblock, kalimba, pop
+
+    var name: String { self == .smallBell ? "Small bell" : rawValue.capitalized }
+}
+
 struct Sample {
     let left, right: UnsafePointer<Float>
     let frames: Int
@@ -89,7 +95,7 @@ final class Bank {
     private var packs: [String: [String: Sounds]] = [:]
     private(set) var frames = 0
     private(set) var keys: [String: Sounds] = [:]
-    private(set) var bell: Sample?
+    private(set) var accents: [ReturnSound: Sample] = [:]
     private(set) var mouse: [String: Sounds] = [:]
 
     init(_ layout: Layout, choices: [Choice], frameLimit: Int = Bank.maxFrames) throws {
@@ -104,7 +110,8 @@ final class Bank {
             packs[name] = sounds
             return sounds
         }
-        keys = try resolve(layout.base)
+        let original = try resolve(layout.base)
+        keys = original
         for (key, edit) in layout.overrides {
             guard (0...2).contains(edit.volume ?? 1), (-12...12).contains(edit.tone ?? 0),
                   edit.audio == nil || edit.voice == nil else { throw SoundError.invalid }
@@ -112,20 +119,28 @@ final class Bank {
             if let data = edit.audio { keys[key] = try Sounds(down: [sample(decode(data))]) }
             else {
                 let source = try resolve(edit.voice ?? layout.base)
-                keys[key] = source[key] ?? (key == "NumpadEnter" ? source["Enter"] : nil) ?? source["default"] ?? Sounds()
+                func find(_ sounds: [String: Sounds]) -> Sounds? {
+                    sounds[key] ?? (key == "NumpadEnter" ? sounds["Enter"] : nil) ?? sounds["default"]
+                }
+                keys[key] = find(source) ?? find(original) ?? Sounds()
             }
         }
         packs.removeAll()
-        if let format = AVAudioFormat(standardFormatWithSampleRate: 48000, channels: 1),
-           let buffer = SamplePages.buffer(format, frames: 21600) {
-            buffer.frameLength = buffer.frameCapacity
-            for i in 0..<Int(buffer.frameLength) {
-                let t = Double(i) / 48000
-                buffer.floatChannelData![0][i] = Float(sin(t * 1318.51 * 2 * .pi) * exp(-15 * t) * 0.08)
-            }
-            buffers.append(buffer)
-            bell = try sample(buffer)
+    }
+
+    // Shared across keyboards. Load once when enabled, before handing the
+    // snapshot to the input loop, and keep ringing notes alive across edits.
+    static let returnSounds = try? Bank(accents: ReturnSound.allCases)
+
+    private init(accents: [ReturnSound]) throws {
+        frameLimit = Bank.maxFrames
+        layout = Layout(base: "")
+        for sound in accents {
+            guard let url = Bundle.main.url(forResource: "return-" + sound.rawValue, withExtension: "wav")
+                else { throw SoundError.invalid }
+            self.accents[sound] = try sample(read(url))
         }
+        prepareForPlayback()
     }
 
     init(mouse id: String, pack: Layout.Imported?) throws {

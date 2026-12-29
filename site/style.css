@@ -95,18 +95,11 @@ header {
   }
 }
 .brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.22em;
   margin-right: auto;
   font:
     40px/1 'Instrument Serif',
     serif;
   letter-spacing: -0.045em;
-}
-.brand img {
-  width: 0.82em;
-  height: 0.82em;
 }
 .mast a:hover,
 .mast a:focus-visible {

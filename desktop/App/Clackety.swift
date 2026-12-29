@@ -25,19 +25,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private let model = Model()
+    private func installMenus() {
+        let main = NSMenu()
+        let app = NSMenu()
+        main.addItem(withTitle: "", action: nil, keyEquivalent: "").submenu = app
+        app.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",").target = self
+        app.addItem(withTitle: "Quit Clackety", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let window = NSMenu(title: "Window")
+        main.addItem(withTitle: "", action: nil, keyEquivalent: "").submenu = window
+        window.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        NSApp.mainMenu = main
+    }
     private var openedDocument = false
     private var iconState: AnyCancellable?
     private lazy var settingsWindow: NSWindow = {
         let window = NSWindow(contentViewController: settingsController(model))
-        window.title = "Clackety Settings"
-        window.styleMask = [.titled, .closable, .miniaturizable]
+        window.styleMask = [.titled, .closable]
         window.toolbarStyle = .preference
         window.isReleasedWhenClosed = false
         window.center()
         return window
     }()
 
-    private func openSettings() {
+    @objc private func openSettings() {
         controls.orderOut(nil)
         model.refreshDevices()
         NSApp.activate(ignoringOtherApps: true)
@@ -49,6 +59,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                                          backing: .buffered, defer: false)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        installMenus()
         #if CLACKETY_DEVELOPMENT
         UserDefaults.standard.register(defaults: ["NSStatusItem Preferred Position ClacketyLocal": 260])
         item.autosaveName = "ClacketyLocal"
@@ -59,13 +70,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let icon = NSImage(named: "MenuReturn")
             icon?.isTemplate = true
             button.image = icon
-            iconState = Publishers.CombineLatest4(model.$monitoring, model.$sleeping, model.$busy, model.$media)
-                .map { $0 && !$1 && !$2 && !$3 }
-                .combineLatest(model.$secureInput) { active, secure in active && !secure }
-                .removeDuplicates()
-                .sink { [weak button] active in button?.alphaValue = active ? 1 : 0.55 }
-            button.toolTip = "Clackety"
-            button.setAccessibilityLabel("Clackety")
+            let model = self.model
+            func refreshStatus() {
+                let status = "Clackety · " + model.status
+                button.toolTip = status
+                button.setAccessibilityLabel(status)
+                button.alphaValue = model.audible ? 1 : 0.55
+            }
+            refreshStatus()
+            iconState = model.objectWillChange.receive(on: DispatchQueue.main).sink { refreshStatus() }
             button.target = self
             button.action = #selector(toggleControls)
             button.sendAction(on: .leftMouseDown)
@@ -115,7 +128,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         guard url.pathExtension.lowercased() == "clackety" else { return false }
         openedDocument = true
         openSettings()
-        (settingsWindow.contentViewController as? NSTabViewController)?.selectedTabViewItemIndex = 1
+        if model.editingKeys {
+            let alert = NSAlert()
+            alert.messageText = "Finish editing keys first"
+            alert.informativeText = "Click Done or Cancel, then open the keyboard file again."
+            alert.runModal()
+            return true
+        }
+        (settingsWindow.contentViewController as? NSTabViewController)?.selectedTabViewItemIndex = 0
         let confirm = NSAlert()
         confirm.messageText = "Import this keyboard?"
         confirm.informativeText = url.lastPathComponent + " will be added to your keyboards and selected. Your current keyboard will be kept."
@@ -164,6 +184,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func showControls() {
+        if model.editingKeys { openSettings(); return }
         model.refreshDevices()
         NSApp.activate(ignoringOtherApps: true)
         positionControls()
@@ -172,69 +193,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 }
 
-struct Level: View {
-    let label: String
-    @Binding var value: Double
-    var max = 1.0
-    var body: some View {
-        HStack {
-            Text(label).frame(width: 155, alignment: .leading)
-            Slider(value: $value, in: 0...max).labelsHidden().accessibilityLabel(label)
-            Text(value, format: .percent.precision(.fractionLength(0)))
-                .monospacedDigit().foregroundStyle(.secondary).frame(width: 46, alignment: .trailing)
-        }
-    }
-}
+struct Wordmark: View {
+    var title = "Clackety"
+    var size: CGFloat = 29
+    private static let descriptor: CTFontDescriptor? = {
+        guard let url = Bundle.main.url(forResource: "InstrumentSerif", withExtension: "woff2"),
+              let descriptors = CTFontManagerCreateFontDescriptorsFromURL(url as CFURL) as? [CTFontDescriptor] else { return nil }
+        return descriptors.first
+    }()
 
-func semitones(_ value: Double) -> String {
-    let amount = Int(value)
-    return String(amount) + (abs(amount) == 1 ? " semitone" : " semitones")
-}
-
-struct TonePad: View {
-    @Binding var tone: Double
-    @Binding var pitch: Double
     var body: some View {
-        VStack(spacing: 6) {
-            HStack {
-                Text("Pitch shift").fontWeight(.medium)
-                Spacer()
-                Text("\(semitones(tone))   ·   ±\(Int((pitch * 100).rounded()))% variation")
-                    .monospacedDigit().foregroundStyle(.secondary)
-                Button { tone = 0; pitch = 0.01 } label: { Image(systemName: "arrow.counterclockwise") }
-                    .buttonStyle(.plain).help("Reset pitch and variation")
-            }
-            GeometryReader { geo in
-                let w = geo.size.width - 20, h = geo.size.height - 20
-                ZStack(alignment: .topLeading) {
-                    RoundedRectangle(cornerRadius: 9).fill(.quaternary.opacity(0.55))
-                    Canvas { ctx, _ in
-                        for col in 0...24 {
-                            for row in 0...10 {
-                                let x = w * CGFloat(col) / 24 + 9
-                                let y = h * CGFloat(row) / 10 + 9
-                                ctx.fill(Path(ellipseIn: CGRect(x: x, y: y, width: 2, height: 2)),
-                                         with: .color(.secondary.opacity(col == 12 ? 0.9 : 0.35)))
-                            }
-                        }
-                    }
-                    Circle().fill(Color.clackety).frame(width: 13, height: 13)
-                        .overlay(Circle().stroke(.white, lineWidth: 1.5)).shadow(radius: 1)
-                        .position(x: 10 + CGFloat(tone + 12) * w / 24, y: 10 + CGFloat(1 - pitch * 10) * h)
-                }
-                .contentShape(Rectangle())
-                .gesture(DragGesture(minimumDistance: 0).onChanged { drag in
-                    tone = min(12, max(-12, (Double((drag.location.x - 10) / w) * 24 - 12).rounded()))
-                    pitch = min(10, max(0, ((1 - Double((drag.location.y - 10) / h)) * 10).rounded())) / 100
-                })
-                .accessibilityRepresentation {
-                    Slider(value: $tone, in: -12...12, step: 1) { Text("Pitch shift") }
-                    Slider(value: $pitch, in: 0...0.1, step: 0.01) { Text("Pitch variation") }
-                }
-            }.frame(height: 100)
-            HStack { Text("Lower pitch"); Spacer(); Text("↑ More variation"); Spacer(); Text("Higher pitch") }
-                .font(.caption).foregroundStyle(.secondary)
-        }
+        let face = Self.descriptor.map { Font(CTFontCreateWithFontDescriptor($0, size, nil)) }
+        Text(title).font(face ?? .headline).tracking(-size * 0.028).fixedSize()
     }
 }
 
@@ -242,106 +212,198 @@ struct Panel: View {
     @ObservedObject var model: Model
     let toggleSound: (Bool) -> Void
     let openSettings: () -> Void
-    var body: some View {
-        Group {
-            if model.waitingForAccess {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("Enable typing sounds").font(.headline)
-                    Text("Clackety needs Input Monitoring to play sounds as you type across apps. Your keystrokes are never recorded.")
-                        .fixedSize(horizontal: false, vertical: true)
-                    HStack {
-                        Spacer()
-                        Button("Not now") { model.disable() }
-                        Button("Open System Settings") {
-                            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent")!)
-                        }.buttonStyle(.borderedProminent)
-                    }.padding(.top, 4)
-                }
-            } else {
-                controls
-            }
-        }
-        .padding(14).frame(width: 326).tint(Color.clackety)
-    }
 
-    private var controls: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("Clackety").font(.headline)
-                Spacer()
-                if model.sleeping {
-                    Button("Wake") { model.sleep(0) }
-                } else if model.monitoring {
-                    Menu {
-                        ForEach([5, 15, 30, 60], id: \.self) { minutes in
-                            Button(minutes == 60 ? "Sleep for 1 hour" : "Sleep for \(minutes) minutes") { model.sleep(minutes) }
-                        }
-                    } label: { Image(systemName: "moon") }.fixedSize().help("Sleep temporarily")
+    var body: some View {
+        VStack(alignment: .leading, spacing: 11) {
+            HStack(spacing: 8) {
+                Wordmark().frame(maxWidth: .infinity, alignment: .leading)
+                if !model.waitingForAccess {
+                    PauseMenu(model: model).fixedSize()
+                    Toggle("Enable Clackety", isOn: Binding(get: { model.monitoring }, set: toggleSound))
+                        .labelsHidden().toggleStyle(.switch).tint(model.sleeping ? .secondary : .clackety)
+                        .help("Play sounds across macOS")
                 }
-                Toggle("Enable Clackety", isOn: Binding(get: { model.monitoring }, set: toggleSound))
-                    .labelsHidden().toggleStyle(.switch).help("Play sounds across macOS")
+            }
+            if model.waitingForAccess {
+                Text("Turn on Clackety in Input Monitoring to hear typing sounds in other apps.")
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("Clackety never saves what you type.").font(.callout).foregroundStyle(.secondary)
+                HStack {
+                    Button("Not now") { model.disable() }.buttonStyle(.plain)
+                    Spacer()
+                    Button("Open System Settings") {
+                        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent")!)
+                    }.buttonStyle(.borderedProminent).tint(.clackety).foregroundStyle(.black)
+                }
             }
             if let message = model.pauseReason {
                 Text(message).font(.callout).foregroundStyle(.secondary)
+                if model.missingOutput {
+                    Button("Use System Default") { model.selectDevice("") }
+                }
             }
             if !model.error.isEmpty {
-                Text(model.error).foregroundStyle(Color.clackety).fixedSize(horizontal: false, vertical: true)
+                Label(model.error, systemImage: "exclamationmark.triangle").fixedSize(horizontal: false, vertical: true)
             }
             Divider()
             HStack {
-                Image(systemName: "speaker.wave.2").frame(width: 22)
-                Slider(value: $model.prefs.volume, in: 0...2).accessibilityLabel("Volume")
-                Text(model.prefs.volume, format: .percent.precision(.fractionLength(0)))
-                    .monospacedDigit().foregroundStyle(.secondary).frame(width: 44, alignment: .trailing)
+                Image(systemName: "speaker.wave.2").frame(width: 22).accessibilityHidden(true)
+                GainSlider(label: "Master volume", value: $model.prefs.volume, maximum: 2, compact: true)
             }
-            KeyboardPicker(model: model, showArrows: false)
-            MousePicker(model: model)
+            PackPicker(model: model, mouse: false, compact: true)
+            PackPicker(model: model, mouse: true, compact: true)
             Divider()
             HStack {
                 Button(action: openSettings) { Label("Settings…", systemImage: "gearshape") }
-                    .keyboardShortcut(",")
                 Spacer()
-                Button("Quit Clackety") { NSApp.terminate(nil) }.keyboardShortcut("q")
-            }.buttonStyle(.plain).foregroundStyle(.secondary)
+                Button("Quit Clackety") { NSApp.terminate(nil) }.foregroundStyle(.secondary)
+            }.buttonStyle(.plain)
+        }
+        .padding(.horizontal, 15).padding(.vertical, 12).frame(width: 326).tint(.clackety)
+    }
+}
+
+// SwiftUI's bordered Menu renders as a pop-up field on macOS. Pause runs
+// commands, so use a push button with a standard menu anchored below it.
+private struct PauseMenu: NSViewRepresentable {
+    @ObservedObject var model: Model
+
+    final class PauseButton: NSButton {
+        weak var model: Model?
+
+        @objc func showDurations() {
+            guard let model else { return }
+            let menu = NSMenu()
+            func add(_ title: String, minutes: Int) {
+                let item = menu.addItem(withTitle: title, action: #selector(choose(_:)), keyEquivalent: "")
+                item.target = self
+                item.tag = minutes
+            }
+            if model.sleeping {
+                add("Resume", minutes: 0)
+                menu.addItem(.separator())
+            }
+            for minutes in [5, 15, 30, 60] {
+                add(minutes == 60 ? "For 1 Hour" : "For \(minutes) Minutes", minutes: minutes)
+            }
+            let origin = NSPoint(x: bounds.minX, y: isFlipped ? bounds.maxY : bounds.minY)
+            menu.popUp(positioning: nil, at: origin, in: self)
+        }
+
+        @objc func choose(_ item: NSMenuItem) {
+            model?.sleep(item.tag)
         }
     }
-}
 
-struct KeyboardPicker: View {
-    @ObservedObject var model: Model
-    var showArrows = true
-    var body: some View {
-        HStack(spacing: 5) {
-            if !showArrows { Image(systemName: "keyboard").frame(width: 22) }
-            if showArrows {
-                Button { model.cycle(-1) } label: { Image(systemName: "chevron.left") }.help("Previous keyboard")
-            }
-            Picker("Keyboard", selection: Binding(get: { model.pendingVoice ?? model.prefs.voice }, set: model.choose)) {
-                ForEach(model.available) { item in Text(item.name).tag(item.id) }
-            }.labelsHidden().lineLimit(1).frame(maxWidth: .infinity)
-            if showArrows {
-                Button { model.cycle(1) } label: { Image(systemName: "chevron.right") }.help("Next keyboard")
-            }
-            Button { model.preview() } label: { Image(systemName: "play.fill") }
-                .buttonStyle(.borderedProminent).accessibilityLabel("Preview keyboard").help("Preview keyboard")
-                .disabled(model.pendingVoice != nil)
-        }.disabled(model.loadingKey || model.importing)
+    func makeNSView(context: Context) -> PauseButton {
+        let button = PauseButton(frame: .zero)
+        button.setButtonType(.momentaryPushIn)
+        button.bezelStyle = .rounded
+        button.font = .systemFont(ofSize: 12)
+        button.image = NSImage(systemSymbolName: "chevron.down", accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: 10, weight: .medium))
+        button.imagePosition = .imageTrailing
+        button.imageHugsTitle = true
+        button.target = button
+        button.action = #selector(PauseButton.showDurations)
+        button.setAccessibilityHelp("Choose a pause duration or resume sounds.")
+        return button
+    }
+
+    func updateNSView(_ button: PauseButton, context: Context) {
+        button.model = model
+        button.isEnabled = model.monitoring || model.sleeping
+        button.title = model.manualPause ?? "Pause"
+        button.bezelColor = model.sleeping ? NSColor(Color.clackety) : nil
     }
 }
 
-
-struct MousePicker: View {
+struct PackPicker: View {
     @ObservedObject var model: Model
+    let mouse: Bool
+    var compact = false
+
     var body: some View {
-        HStack(spacing: 5) {
-            Image(systemName: "computermouse").frame(width: 22)
-            Picker("Mouse clicks", selection: Binding(get: { model.prefs.mouse ? model.mouseID : "" }, set: model.chooseMouse)) {
-                Text("Mouse sounds off").tag("")
-                Divider()
-                ForEach(model.mice) { item in Text(item.name).tag(item.id) }
-            }.labelsHidden().lineLimit(1).frame(maxWidth: .infinity)
-            Button { model.preview(mouse: true) } label: { Image(systemName: "play.fill") }
-                .buttonStyle(.borderedProminent).accessibilityLabel("Preview mouse clicks").help("Preview " + (model.mice.first { $0.id == model.mouseID }?.name ?? "mouse clicks"))
+        let kind = mouse ? "mouse sound" : "keyboard"
+        let imported = mouse ? model.mice.filter { $0.id.hasPrefix("Mouse-") } : model.keyboards
+        HStack(spacing: compact ? 5 : 8) {
+            if compact {
+                Image(systemName: mouse ? "computermouse" : "keyboard")
+                    .frame(width: 22).accessibilityHidden(true)
+            } else {
+                ControlGroup {
+                    Button { model.cycle(-1, mouse: mouse, autoplay: true) } label: { Image(systemName: "chevron.left") }
+                        .accessibilityLabel("Previous " + kind).help("Previous " + kind)
+                    Button { model.cycle(1, mouse: mouse, autoplay: true) } label: { Image(systemName: "chevron.right") }
+                        .accessibilityLabel("Next " + kind).help("Next " + kind)
+                }.frame(width: 64)
+            }
+            PackMenu(label: mouse ? "Mouse sound" : "Keyboard", builtIn: mouse ? Packs.mice : model.choices,
+                     imported: imported, selection: Binding(
+                        get: { model.selectedPack(mouse: mouse) },
+                        set: { model.choose($0, mouse: mouse, autoplay: !compact) }
+                     ))
+                .frame(maxWidth: .infinity)
+            Button { model.preview(mouse: mouse) } label: { Image(systemName: "play.fill") }
+                .accessibilityLabel("Preview " + kind).help("Preview " + kind)
+                .disabled((mouse ? model.pendingMouse : model.pendingVoice) != nil || model.missingOutput)
+            if compact && mouse {
+                Toggle("Mouse clicks", isOn: $model.prefs.mouse)
+                    .labelsHidden().toggleStyle(.switch).controlSize(.small)
+                    .fixedSize().help("Play mouse clicks")
+            }
+        }.disabled(model.editingKeys || model.importing)
+    }
+}
+
+// Grouped SwiftUI forms shrink the picker to its title. Use an AppKit pop-up
+// so the entire field opens the menu, including the space after a short name.
+struct PackMenu: NSViewRepresentable {
+    let label: String
+    let builtIn: [Choice]
+    let imported: [Choice]
+    @Binding var selection: String
+
+    final class Button: NSPopUpButton {
+        var selection: Binding<String>?
+        var imported: [Choice]?
+        @objc func choose() {
+            if let id = selectedItem?.representedObject as? String { selection?.wrappedValue = id }
+        }
+    }
+
+    func makeNSView(context: Context) -> Button {
+        let button = Button(frame: .zero, pullsDown: false)
+        button.contentTintColor = .labelColor
+        button.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        button.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        button.cell?.lineBreakMode = .byTruncatingTail
+        button.setAccessibilityLabel(label)
+        button.target = button
+        button.action = #selector(Button.choose)
+        return button
+    }
+
+    func updateNSView(_ button: Button, context: Context) {
+        button.isEnabled = context.environment.isEnabled
+        button.selection = $selection
+        if button.imported != imported {
+            button.imported = imported
+            let menu = NSMenu()
+            func add(_ pack: Choice) {
+                let item = menu.addItem(withTitle: pack.name, action: nil, keyEquivalent: "")
+                item.representedObject = pack.id
+            }
+            builtIn.forEach(add)
+            if !imported.isEmpty {
+                menu.addItem(.separator())
+                menu.addItem(.sectionHeader(title: "Imported"))
+                imported.forEach(add)
+            }
+            button.menu = menu
+        }
+        if button.selectedItem?.representedObject as? String != selection {
+            button.selectItem(at: button.indexOfItem(withRepresentedObject: selection))
         }
     }
 }

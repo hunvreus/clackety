@@ -3,75 +3,165 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#f7f2e8" />
-    <title>Sound settings · Clackety</title>
+    <meta name="theme-color" content="#f5f5f7" />
+    <title>Keyboard · Clackety</title>
     <script src="/theme.js"></script>
     <link rel="stylesheet" href="./sound.css" />
   </head>
   <body>
-    <!-- navigation -->
+    <header>
+      <h1 id="pane-title">Keyboard</h1>
+      <nav aria-label="Settings">
+        <a href="#/keyboard" aria-current="page"><!-- icon:keyboard -->Keyboard</a>
+        <a href="#/mouse"><!-- icon:mouse -->Mouse</a>
+        <a href="#/playback"><!-- icon:speaker -->Playback</a>
+        <a href="#/general"><!-- icon:settings -->General</a>
+        <a href="#/about"><!-- icon:info -->About</a>
+      </nav>
+    </header>
     <main>
-      <div class="title">
-        <h1>Sound settings</h1>
-        <button id="reset-mix" disabled><!-- icon:reset -->Reset sounds</button>
-      </div>
-      <div class="columns">
-        <section aria-labelledby="keyboard-title">
-          <div class="heading">
-            <h2 id="keyboard-title">Keyboard</h2>
-            <a href="editor.html">Import or edit <!-- icon:right --></a>
+      <section data-page="keyboard" aria-label="Keyboard">
+        <div class="group">
+          <div class="picker">
+            <div class="stepper" role="group" aria-label="Change keyboard">
+              <button data-cycle="voice" aria-label="Previous keyboard" title="Previous keyboard" disabled><!-- icon:left --></button>
+              <button data-cycle="voice" aria-label="Next keyboard" title="Next keyboard" disabled><!-- icon:right --></button>
+            </div>
+            <select id="voice" aria-label="Keyboard sound" disabled><!-- switches --></select>
+            <button id="play" class="button listen" aria-label="Preview keyboard" title="Preview keyboard" disabled><!-- icon:play --></button>
           </div>
-          <div class="controls">
-            <select class="select" id="voice" aria-label="Keyboard sound" disabled><!-- switches --></select>
-            <button id="play" class="btn listen" aria-label="Play sample" title="Play keyboard sample" disabled></button>
+          <div class="actions">
+            <button class="button" id="import" title="Import a Clackety keyboard, Mechvibes or Thock ZIP" disabled>Import…</button>
+            <input id="pack" type="file" accept=".zip,.json,.clackety" hidden />
+            <a class="link" href="https://mechvibes.com/sound-packs?type=keyboard" target="_blank" rel="noopener noreferrer">Browse Mechvibes<!-- icon:external --></a>
+            <span></span>
+            <button class="button" id="customize" disabled>Customize Keys…</button>
+            <button class="button" id="export" disabled>Export…</button>
+            <button class="button" id="forget" hidden>Remove…</button>
           </div>
-          <div class="sliders">
-            <label for="keyboardVolume">Keyboard volume</label>
-            <input id="keyboardVolume" type="range" min="0" max="150" disabled />
+          <div id="key-count" hidden></div>
+        </div>
+        <div class="group">
+          <div class="level">
+            <label for="keyboardVolume">Volume</label>
+            <span class="gain"><input id="keyboardVolume" type="range" min="0" max="150" disabled /></span>
             <span id="keyboardVolume-value"></span>
-            <label for="releaseVolume" title="Volume when you lift a key or mouse button">Release volume</label>
-            <input id="releaseVolume" type="range" min="0" max="150" disabled />
+          </div>
+          <div class="level">
+            <label for="releaseVolume">Key release volume</label>
+            <span class="gain"><input id="releaseVolume" type="range" min="0" max="150" disabled /></span>
             <span id="releaseVolume-value"></span>
-            <label for="tone" title="Pitch shift in semitones">Pitch</label>
+          </div>
+          <div class="level">
+            <label for="tone">Pitch</label>
             <input id="tone" type="range" min="-12" max="12" disabled />
             <span id="tone-value"></span>
-            <label for="pitch" title="Slightly change the pitch with each keystroke">Pitch variation</label>
+          </div>
+          <div class="level">
+            <label for="pitch">Pitch variation</label>
             <input id="pitch" type="range" min="0" max="10" disabled />
             <span id="pitch-value"></span>
           </div>
-          <label class="setting">Bell on Enter<input id="ding" type="checkbox" role="switch" disabled /></label>
-          <label class="setting">Mute modifier keys<input id="muteModifiers" type="checkbox" role="switch" disabled /></label>
-        </section>
-        <div>
-          <section aria-labelledby="mouse-title">
-            <div class="heading">
-              <h2 id="mouse-title">Mouse clicks</h2>
-              <label class="setting"><input id="mouse" aria-label="Mouse clicks" type="checkbox" role="switch" disabled /></label>
-            </div>
-            <div class="controls">
-              <select class="select" id="mouseSound" aria-label="Mouse sound" disabled><!-- mice --></select>
-              <button id="test-mouse" class="btn listen" aria-label="Preview clicks" title="Preview clicks" disabled></button>
-            </div>
-            <div class="sliders">
-              <label for="mouseVolume">Click volume</label>
-              <input id="mouseVolume" type="range" min="0" max="150" disabled />
-              <span id="mouseVolume-value"></span>
-            </div>
-          </section>
-          <section aria-labelledby="playback-title">
-            <h2 id="playback-title">Playback</h2>
-            <div class="sliders">
-              <label for="width">Stereo width</label>
-              <input id="width" type="range" min="0" max="100" disabled />
-              <span id="width-value"></span>
-            </div>
-            <label class="setting">Limit loud sounds<input id="soften" type="checkbox" role="switch" disabled /></label>
-            <label class="setting">Mute while media plays on the page<input id="muteMedia" type="checkbox" role="switch" disabled /></label>
-          </section>
         </div>
-      </div>
+        <div class="group">
+          <label>Play modifier keys<input id="muteModifiers" type="checkbox" role="switch" disabled /></label>
+        </div>
+        <div class="group">
+          <div class="picker">
+            <label for="returnSound">Extra sound on Enter</label>
+            <select id="returnSound" disabled><!-- accents --></select>
+            <button id="test-return" class="button listen" aria-label="Preview Enter" title="Preview Enter" disabled><!-- icon:play --></button>
+          </div>
+          <div id="return-options" hidden>
+            <div class="level">
+              <label for="returnVolume">Extra sound volume</label>
+              <span class="gain"><input id="returnVolume" type="range" min="0" max="200" disabled /></span>
+              <span id="returnVolume-value"></span>
+            </div>
+            <label>Only on Shift+Enter<input id="shiftReturnOnly" title="Enter without Shift still plays the regular key sound." type="checkbox" role="switch" disabled /></label>
+          </div>
+        </div>
+      </section>
+      <section data-page="mouse" aria-label="Mouse" hidden>
+        <div class="group">
+          <div class="picker">
+            <div class="stepper" role="group" aria-label="Change mouse sound">
+              <button data-cycle="mouseSound" aria-label="Previous mouse sound" title="Previous mouse sound" disabled><!-- icon:left --></button>
+              <button data-cycle="mouseSound" aria-label="Next mouse sound" title="Next mouse sound" disabled><!-- icon:right --></button>
+            </div>
+            <select id="mouseSound" aria-label="Mouse sound" disabled><!-- mice --></select>
+            <button id="test-mouse" class="button listen" aria-label="Preview mouse sound" title="Preview mouse sound" disabled><!-- icon:play --></button>
+          </div>
+          <div class="actions">
+            <button class="button" id="import-mouse" title="Import a Mechvibes or Thock mouse ZIP" disabled>Import…</button>
+            <input id="mouse-pack" type="file" accept=".zip" hidden />
+            <a class="link" href="https://mechvibes.com/sound-packs?type=mouse" target="_blank" rel="noopener noreferrer">Browse Mechvibes<!-- icon:external --></a>
+            <span></span>
+            <button class="button" id="forget-mouse" hidden>Remove…</button>
+          </div>
+        </div>
+        <div class="group">
+          <div class="level">
+            <label for="mouseVolume">Volume</label>
+            <span class="gain"><input id="mouseVolume" type="range" min="0" max="150" disabled /></span>
+            <span id="mouseVolume-value"></span>
+          </div>
+          <div class="level">
+            <label for="mouseReleaseVolume">Button release volume</label>
+            <span class="gain"><input id="mouseReleaseVolume" type="range" min="0" max="150" disabled /></span>
+            <span id="mouseReleaseVolume-value"></span>
+          </div>
+        </div>
+        <div class="group">
+          <label>Play mouse clicks<input id="mouse" type="checkbox" role="switch" disabled /></label>
+        </div>
+      </section>
+      <section data-page="playback" aria-label="Playback" hidden>
+        <h2>Output</h2>
+        <div class="group">
+          <div class="level">
+            <label for="volume">Master volume</label>
+            <span class="gain"><input id="volume" type="range" min="0" max="200" disabled /></span>
+            <span id="volume-value"></span>
+          </div>
+          <div class="level">
+            <label for="width">Stereo width</label>
+            <input id="width" title="Set to 0% for mono." type="range" min="0" max="100" disabled />
+            <span id="width-value"></span>
+          </div>
+          <label>Limit loud sounds<input id="soften" title="Boosted sounds always have peak protection." type="checkbox" role="switch" disabled /></label>
+        </div>
+        <h2>Pause automatically</h2>
+        <div class="group">
+          <label>While media plays on the page<input id="muteMedia" type="checkbox" role="switch" disabled /></label>
+        </div>
+      </section>
+      <section data-page="general" aria-label="General" hidden>
+        <h2>Keyboard shortcuts</h2>
+        <div class="group">
+          <div class="shortcut">Toggle Clackety<kbd id="command-toggle"></kbd></div>
+          <div class="shortcut">Previous keyboard<kbd id="command-previous"></kbd></div>
+          <div class="shortcut">Next keyboard<kbd id="command-next"></kbd></div>
+          <div class="shortcut">Toggle mouse clicks<kbd id="command-mouse"></kbd></div>
+          <div class="actions"><button id="shortcuts" class="link">Edit shortcuts in Chrome<!-- icon:external --></button></div>
+        </div>
+        <div class="group"><div class="reset"><button id="reset-mix" class="button" disabled>Reset Sound Settings…</button></div></div>
+      </section>
+      <section data-page="about" aria-label="About" hidden>
+        <img src="/icon-128.png" alt="" width="100" height="100" />
+        <h1 class="wordmark">Clackety for Chrome</h1>
+        <p id="version"></p>
+        <div class="links">
+          <a class="link" href="https://clackety.dev/" target="_blank" rel="noopener noreferrer">Website<!-- icon:external --></a>
+          <a class="link" href="https://clackety.dev/support" target="_blank" rel="noopener noreferrer">Support<!-- icon:external --></a>
+          <a class="link" href="https://clackety.dev/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy<!-- icon:external --></a>
+          <a class="link" href="https://github.com/hunvreus/clackety/blob/main/NOTICE.md" target="_blank" rel="noopener noreferrer">Sound Credits<!-- icon:external --></a>
+        </div>
+        <small>© 2026 Ronan Berder</small>
+      </section>
       <output id="status" role="status"></output>
     </main>
-    <script type="module" src="./sound.js"></script>
+    <!-- editor -->
+    <script type="module" src="./preferences.js"></script>
   </body>
 </html>

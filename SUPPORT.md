@@ -1,6 +1,6 @@
 # Clackety support
 
-Get help with [Clackety for Mac](#mac) or the [Chrome extension](#chrome). For a private reply, email [hunvreus@gmail.com](mailto:hunvreus@gmail.com?subject=Clackety%20support).
+Get help with [Clackety for Mac](#mac) or [Clackety for Chrome](#chrome). For a private reply, email [hunvreus@gmail.com](mailto:hunvreus@gmail.com?subject=Clackety%20support).
 
 ## Clackety for Mac
 
@@ -13,7 +13,7 @@ Look for the Return key in the menu bar. If the menu bar is crowded, open Clacke
 1. Turn on Clackety at the top of the menu.
 2. In **System Settings → Privacy & Security → Input Monitoring**, enable Clackety. If macOS asks, quit and reopen the app.
 3. Type in a regular document, such as a new note. Secure keyboard entry may prevent typing sounds.
-4. Check Sleep in the menu bar and automatic muting under **Settings → General**. In **Settings → Sound**, check the output device and volume.
+4. If paused, open the menu beside the switch and choose **Resume**. Check the output device, master volume and automatic pauses in **Settings → Playback**. On older versions, look under **Sound** and **General**.
 
 If you switched between the direct download and the Mac App Store, keep a single copy in Applications. If necessary, remove the old entry from Input Monitoring, then use the plus button to choose the copy you now use.
 
@@ -23,11 +23,13 @@ If you run the Mac app and the Chrome extension together, pause the extension in
 
 ### How do I move a custom keyboard?
 
-In **Settings → Keyboard**, choose **Export**. Open the resulting `.clackety` file on another Mac or import it in Chrome. Choose **Import** to add keyboard ZIPs. Use **Settings → Mouse** for mouse packs.
+In **Settings → Keyboard**, select the keyboard and choose **Export…**. Open the resulting `.clackety` file on another Mac or import it in Chrome. Choose **Import** to add keyboard ZIPs. Use **Settings → Mouse** for mouse packs.
 
 ### Remove local data
 
-Export the keyboards you want to keep, then quit Clackety. In Finder, choose **Go → Go to Folder** and paste the path for your version.
+To remove one imported pack, select it in **Settings → Keyboard** or **Settings → Mouse** and click **Remove…**. Export any keyboard you want to keep first.
+
+To clear all local data or remove packs on older versions, quit Clackety. In Finder, choose **Go → Go to Folder** and paste the path for your version.
 
 - **Mac App Store** — `~/Library/Containers/dev.clackety.mac/Data/Library/Application Support/Clackety/`
 - **Direct download** — `~/Library/Application Support/Clackety/`
@@ -43,7 +45,7 @@ To clear preferences and per-key edits too, move only the `dev.clackety.mac.plis
 
 Open Clackety on a regular website. Choose **Some sites → Add this site** and approve access, or choose **All sites**. Type in a text field. Standard password fields and protected Chrome pages stay silent.
 
-Use **Sound settings** for the mix and mouse sounds, or **Import or edit** to change individual keys. If the extension was just installed or updated, refresh the page and try again.
+Open **Settings** to adjust keyboard, mouse and playback levels. Choose **Keyboard → Customize Keys…** to change individual keys. Choose **Done** to save or **Cancel** to discard edits. Under **Mouse → Import…**, you can add a Mechvibes or Thock ZIP with both left and right clicks. If the extension was just installed or updated, refresh the page and try again.
 
 ## Still need help?
 

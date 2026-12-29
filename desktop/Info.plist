@@ -8,8 +8,8 @@
 <key>CFBundleExecutable</key><string>Clackety</string>
 <key>CFBundleIconFile</key><string>Clackety</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.1.0</string>
-<key>CFBundleVersion</key><string>2</string>
+<key>CFBundleShortVersionString</key><string>0.2.0</string>
+<key>CFBundleVersion</key><string>3</string>
 <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
 <key>NSHumanReadableCopyright</key><string>© 2026 Ronan Berder</string>
 <key>ITSAppUsesNonExemptEncryption</key><false/>

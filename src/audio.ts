@@ -1,5 +1,7 @@
-import { catalog, mice } from './catalog.js'
+import { accents, catalog, mice } from './catalog.js'
 
+export type ReturnSound = keyof typeof accents
+export const returnSounds: readonly ReturnSound[] = Object.freeze(Object.keys(accents) as ReturnSound[])
 export type SwitchName = keyof typeof catalog
 export const switches: readonly SwitchName[] = Object.freeze(Object.keys(catalog) as SwitchName[])
 export type Phase = 'down' | 'up'
@@ -58,8 +60,19 @@ const loadBuiltin = recentPacks<SwitchName>(async (context, name) => {
   return decodeSprite(context, (await catalog[name]()).default)
 })
 
-export const loadMouse = recentPacks<Mix['mouseSound']>(async (context, name) => {
+const loadBuiltinMouse = recentPacks<keyof typeof mice>(async (context, name) => {
   return decodeSprite(context, (await mice[name]()).default)
+})
+
+export async function loadMouse(context: AudioContext, source: Mix['mouseSound']) {
+  if (typeof source === 'string') return loadBuiltinMouse(context, source)
+  const pack = await source()
+  if (!pack?.keys?.Left || !pack.keys.Right) throw new Error('Missing left or right click')
+  return importedPack(context, pack)
+}
+
+export const loadReturn = recentPacks<ReturnSound>(async (context, name) => {
+  return decodeSprite(context, (await accents[name]()).default)
 })
 
 async function decodeSprite(context: AudioContext, sprite: Sprite) {
@@ -166,8 +179,11 @@ async function layout(context: AudioContext, selection: Layout) {
       result.set(code, { down: [adjust({ buffer, offset: 0, duration: buffer.duration })] })
     } else {
       const source = await resolve(edit.voice ?? selection.base)
-      const samples = source.get(code) ?? (code === 'NumpadEnter' ? source.get('Enter') : undefined) ?? source.get('default')
-      result.set(code, { down: (samples?.down ?? []).map(adjust), up: samples?.up?.map(adjust) })
+      const find = (bank: Decoded) => bank.get(code) ?? (code === 'NumpadEnter' ? bank.get('Enter') : undefined) ?? bank.get('default')
+      // Older layouts can reference a key missing from a partial pack.
+      // Keep the original strike and release unless explicitly muted.
+      const samples = find(source) ?? find(await base)
+      if (samples) result.set(code, { down: samples.down.map(adjust), up: samples.up?.map(adjust) })
     }
   })
   const [fallback] = await Promise.all([base, ...overrides])
@@ -248,16 +264,26 @@ export interface Mix {
   tone: number
   keyboardVolume: number
   releaseVolume: number
-  mouseSound: keyof typeof mice
+  /** A built-in ID or a lazy loader for an imported Left/Right click pack. */
+  mouseSound: keyof typeof mice | (() => Promise<Imported>)
   mouse: boolean
   mouseVolume: number
+  /** Defaults to releaseVolume for existing keyboard and mouse mixes. */
+  mouseReleaseVolume?: number
   muteModifiers: boolean
   soften: boolean
+  /** @deprecated Use returnSound. True selects Typewriter. */
   ding: boolean
+  returnSound?: ReturnSound | 'off'
+  /** Relative to the keyboard volume, 0–2. Default 0.75. */
+  returnVolume?: number
+  shiftReturnOnly?: boolean
   muteMedia: boolean
 }
 
-export function createPlayer(output: GainNode, mix: Mix, stereo: number) {
+export type PlaybackMix = Required<Omit<Mix, 'ding' | 'mouseReleaseVolume'>> & Pick<Mix, 'mouseReleaseVolume'>
+
+export function createPlayer(output: GainNode, mix: PlaybackMix, stereo: number) {
   const context = output.context
   const keyboard = context.createGain()
   keyboard.connect(output)
@@ -265,14 +291,51 @@ export function createPlayer(output: GainNode, mix: Mix, stereo: number) {
   let clicks: GainNode | undefined
   let clickRelease: GainNode | undefined
   let rate = 1
-  function setMix(next: Mix) {
+  let accentBus: GainNode | undefined
+  let accentPan: StereoPannerNode | undefined
+  let ringing: { source: AudioBufferSourceNode; envelope: GainNode } | undefined
+
+  function fadeReturn() {
+    if (!ringing) return
+    const now = context.currentTime
+    ringing.envelope.gain.setValueAtTime(1, now)
+    ringing.envelope.gain.linearRampToValueAtTime(0, now + 0.03)
+    ringing.source.stop(now + 0.03)
+    ringing = undefined
+  }
+
+  function playReturn(buffer: AudioBuffer) {
+    if (!accentBus) {
+      accentBus = context.createGain()
+      accentBus.gain.value = mix.returnVolume
+      accentPan = context.createStereoPanner()
+      accentPan.pan.value = stereo * 0.3
+      accentBus.connect(accentPan)
+      accentPan.connect(keyboard)
+    }
+    fadeReturn()
+    const source = context.createBufferSource()
+    const envelope = context.createGain()
+    source.buffer = buffer
+    source.connect(envelope)
+    envelope.connect(accentBus)
+    ringing = { source, envelope }
+    source.onended = () => {
+      if (ringing?.source === source) ringing = undefined
+    }
+    source.start(context.currentTime + 0.015)
+  }
+
+  function setMix(next: PlaybackMix) {
+    if (mix.returnSound !== next.returnSound) fadeReturn()
+    if (accentBus) accentBus.gain.value = next.returnVolume
     mix = next
     rate = 2 ** (mix.tone / 12)
     keyboard.gain.value = mix.keyboardVolume
     release.gain.value = mix.releaseVolume
     if (clicks && clickRelease) {
       clicks.gain.value = mix.mouseVolume
-      clickRelease.gain.value = mix.releaseVolume
+      clickRelease.gain.value = mix.mouseReleaseVolume ?? mix.releaseVolume
     }
   }
   setMix(mix)
@@ -289,13 +352,14 @@ export function createPlayer(output: GainNode, mix: Mix, stereo: number) {
   function setStereo(width: number) {
     if (width === stereo) return
     stereo = width
+    if (accentPan) accentPan.pan.value = width * 0.3
     // Update ringing notes too, even if there are no more keystrokes.
     for (const bus of [mono.down, mono.up, stereoClips.down, stereoClips.up, cursorMono.down, cursorMono.up, cursorStereo.down, cursorStereo.up]) {
       for (const [position, route] of bus) route.set(stereo ? position * stereo : 0, stereo)
     }
   }
 
-  function play(pack: Decoded, code: string, phase: Phase, cursor?: number) {
+  function play(pack: Decoded, code: string, phase: Phase, cursor?: number, accent?: AudioBuffer) {
     const mouse = cursor !== undefined
     if (!mouse && mix.muteModifiers && /^(Shift|Control|Alt|Meta)(Left|Right)$|^CapsLock$/.test(code)) return false
     const key = code === 'NumpadEnter' ? 'Enter' : code
@@ -347,18 +411,7 @@ export function createPlayer(output: GainNode, mix: Mix, stereo: number) {
     // Web Audio measures duration in source-buffer seconds, independent
     // of playbackRate. Scaling it again would play the neighboring key.
     source.start(0, clip.offset, clip.duration)
-    if (mix.ding && key === 'Enter' && phase === 'down' && volume) {
-      const bell = context.createOscillator()
-      const envelope = context.createGain()
-      const now = context.currentTime
-      bell.frequency.value = 1318.51 * rate
-      envelope.gain.setValueAtTime(0.08 * volume, now)
-      envelope.gain.exponentialRampToValueAtTime(0.0001, now + 0.45)
-      bell.connect(envelope)
-      envelope.connect(keyboard)
-      bell.start(now)
-      bell.stop(now + 0.45)
-    }
+    if (accent && volume && output.gain.value && mix.keyboardVolume && mix.returnVolume) playReturn(accent)
     return true
   }
   return { play, setStereo, setMix }
