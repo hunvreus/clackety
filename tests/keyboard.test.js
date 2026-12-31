@@ -128,7 +128,6 @@ test('deduplicates loading and events, handles missing keyups and detaches', asy
   const keyboard = clackety({ target, switch: custom, stereo: 1 })
   await Promise.all([keyboard.enable(), keyboard.enable(), keyboard.preload()])
   assert.equal(decodes, 2)
-  key('KeyA', 'keydown', { isComposing: true })
   key('KeyA', 'keyup')
   key('KeyA', 'keydown', { repeat: true })
   key('KeyA')

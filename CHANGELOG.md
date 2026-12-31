@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Play key sounds while an input method composes text, for languages such as Bangla, Chinese, Japanese and Korean.
+
 ## 2026-12-29
 
 ### Clackety for Mac 0.2.0
