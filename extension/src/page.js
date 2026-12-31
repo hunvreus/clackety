@@ -212,7 +212,7 @@ export async function attach() {
     }, { capture: true, signal })
   }
   window.addEventListener('keydown', event => {
-    if (!event.isTrusted || event.repeat || event.isComposing || !event.code ||
+    if (!event.isTrusted || event.repeat || !event.code ||
         document.hidden || !editable(event.composedPath()[0])) return
     const next = permitted()
     if (!next) return

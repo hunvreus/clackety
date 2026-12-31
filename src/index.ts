@@ -18,7 +18,7 @@ export interface Options extends Partial<Mix> {
   stereo?: number
 }
 
-type Modifiers = Partial<Pick<KeyboardEvent, 'shiftKey' | 'metaKey' | 'ctrlKey' | 'altKey'>>
+type Modifiers = Partial<Pick<KeyboardEvent, 'shiftKey' | 'metaKey' | 'ctrlKey' | 'altKey' | 'isComposing'>>
 
 function shiftOnly(keys?: Modifiers) {
   return !!keys?.shiftKey && !keys.ctrlKey && !keys.altKey && !keys.metaKey
@@ -217,8 +217,9 @@ export function clackety(options: Options = {}): Keyboard {
     return accentRequest = request
   }
 
-  function includeReturn(code: string, shift: boolean) {
-    return (code === 'Enter' || code === 'NumpadEnter') && (!mix.shiftReturnOnly || shift)
+  function includeReturn(code: string, keys?: Modifiers) {
+    // Enter can confirm an input method's text without starting a new line.
+    return (code === 'Enter' || code === 'NumpadEnter') && !keys?.isComposing && (!mix.shiftReturnOnly || shiftOnly(keys))
   }
 
   function prepareMouse(ctx: AudioContext) {
@@ -300,28 +301,28 @@ export function clackety(options: Options = {}): Keyboard {
     resuming.clear()
   }
 
-  function press(code: string, shift: boolean) {
+  function press(code: string, keys: Modifiers) {
     if (muted() || !pack) return
-    if (player?.play(pack, code, 'down', undefined, includeReturn(code, shift) ? accent : undefined))
+    if (player?.play(pack, code, 'down', undefined, includeReturn(code, keys) ? accent : undefined))
       pressed.set(code, pack)
   }
 
-  function release(code: string, composing = false) {
+  function release(code: string) {
     const original = pressed.get(code)
     pressed.delete(code)
-    if (original && !muted() && !composing && context?.state === 'running') player?.play(original, code, 'up')
+    if (original && !muted() && context?.state === 'running') player?.play(original, code, 'up')
   }
 
   function onKey(event: Event) {
-    const { code, repeat, isComposing } = event as KeyboardEvent
+    const keys = event as KeyboardEvent
+    const { code, repeat } = keys
     if (!player) return
     const waiting = resuming.get(code)
     if (event.type === 'keydown') {
-      if (!code || repeat || isComposing || pressed.has(code) || (waiting && !waiting.released)) return
+      if (!code || repeat || pressed.has(code) || (waiting && !waiting.released)) return
       if (waiting) resuming.delete(code)
-      const shift = shiftOnly(event as KeyboardEvent)
       if (context?.state === 'running') {
-        press(code, shift)
+        press(code, keys)
       } else if (context && context.state !== 'closed') {
         const tap = { started: performance.now(), released: false }
         resuming.set(code, tap)
@@ -330,7 +331,7 @@ export function clackety(options: Options = {}): Keyboard {
           resuming.delete(code)
           // Keep a quick tap across device wake, discard stale queued input.
           if (performance.now() - tap.started > 150 || context?.state !== 'running') return
-          press(code, shift)
+          press(code, keys)
           if (tap.released) release(code)
         }, () => {
           if (resuming.get(code) === tap) resuming.delete(code)
@@ -338,7 +339,7 @@ export function clackety(options: Options = {}): Keyboard {
       }
     } else {
       if (waiting) waiting.released = true
-      release(code, isComposing)
+      release(code)
       // macOS can omit keyup events for shortcuts held with Command.
       if (code === 'MetaLeft' || code === 'MetaRight') clear()
     }
@@ -456,7 +457,7 @@ export function clackety(options: Options = {}): Keyboard {
       const current = player
       if (!current || muted()) return
       // Intentional previews can wait for a cold recording. Never delay live typing.
-      const enter = phase === 'down' && includeReturn(code, shiftOnly(modifiers))
+      const enter = phase === 'down' && includeReturn(code, modifiers)
       const extra = enter && maxDelay === Infinity ? prepareReturn(ctx) : undefined
       if (!extra && pack && pending && ctx.state === 'running' && active === pending) {
         current.play(pack, code, phase, undefined, enter ? accent : undefined)

@@ -161,6 +161,11 @@ test('the packaged player pairs Tab across focus changes and stops on permission
   key('keyup', 'KeyA', textarea)
   await new Promise(resolve => setImmediate(resolve))
   assert.equal(plays, 4, 'typing resumes immediately')
+  key('keydown', 'KeyA', textarea, { isComposing: true })
+  key('keydown', 'KeyA', textarea, { isComposing: true, repeat: true })
+  key('keyup', 'KeyA', textarea, { isComposing: true })
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(plays, 6, 'input method text plays one press and release')
 
   document.activeElement = password
   change({ settings: { newValue: { ...settings, mix: { mouse: true } } } })
@@ -171,7 +176,7 @@ test('the packaged player pairs Tab across focus changes and stops on permission
   mouse('mouseup')
   await decoded[2].promise
   await new Promise(resolve => setImmediate(resolve))
-  assert.equal(plays, 6)
+  assert.equal(plays, 8)
   t.mock.timers.tick(5001)
   assert.equal(suspended, 1)
   for (const type of ['dragstart', 'contextmenu', 'pointercancel']) {

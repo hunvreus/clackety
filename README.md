@@ -61,8 +61,9 @@ a keyboard are safe during server rendering. Audio and event methods require a b
 | muteMedia | false | Suppress new sounds while unmuted audio or video elements play in this document |
 | stereo | 0 | Left/right spread from 0 to 1 using approximate QWERTY positions |
 
-Clackety listens for physical key codes. It ignores repeats, composing keydowns
-and unmatched releases. It never cancels input or stores typed text.
+Clackety listens for physical key codes, including keys pressed while an input
+method composes text. It ignores repeats and unmatched releases. It never
+cancels input or stores typed text.
 
 ## Controls
 
