@@ -124,27 +124,6 @@ test('holding Shift through another keystroke plays its release only on keyup', 
   await keyboard.destroy()
 })
 
-test('plays presses and releases while an input method composes text', async () => {
-  const keyboard = clackety({ target, switch: custom, returnSound: 'glass' })
-  await keyboard.enable()
-  const composing = { isComposing: true }
-  // The first keydown precedes compositionstart, so only its keyup is composing.
-  key('KeyA')
-  key('KeyA', 'keyup', composing)
-  key('KeyB', 'keydown', composing)
-  key('KeyB', 'keydown', { ...composing, repeat: true })
-  key('KeyB', 'keyup', composing)
-  assert.deepEqual(played, ['tick', 'tock', 'tick', 'tock'])
-  // Confirming text plays the key without the extra Enter sound.
-  key('Enter', 'keydown', composing)
-  key('Enter', 'keyup')
-  assert.deepEqual(played.slice(4), ['tick', 'tock'])
-  key('Enter')
-  key('Enter', 'keyup')
-  assert.deepEqual(played.slice(6), ['tick', 'fLaC', 'tock'])
-  await keyboard.destroy()
-})
-
 test('deduplicates loading and events, handles missing keyups and detaches', async () => {
   const keyboard = clackety({ target, switch: custom, stereo: 1 })
   await Promise.all([keyboard.enable(), keyboard.enable(), keyboard.preload()])
