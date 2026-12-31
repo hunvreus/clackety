@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Added NuPhy Raspberry and LEOBOG Reaper, recorded in stereo by Josh Comeau for Button Sounds.
+
 ## 2026-12-29
 
 ### Clackety for Mac 0.2.0

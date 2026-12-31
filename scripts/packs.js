@@ -102,7 +102,7 @@ for (const file of readdirSync('packs')
     ? license.type === 'CC0' && metadata.author === 'Sadiquecat'
     : id === 'quirky-quack'
       ? license.type === 'Pixabay Content License' && metadata.author === 'Clackety'
-      : license.type === 'MIT' && ['tplai', 'mechvibes', 'webdevcody'].includes(metadata.author)
+      : license.type === 'MIT' && ['tplai', 'mechvibes', 'webdevcody', 'joshwcomeau'].includes(metadata.author)
   if (!approved) throw new Error('Review license and update NOTICE.md for ' + id)
 
   const header = Buffer.from(files[(mouse ? sounds.left : sounds.default).down[0]])

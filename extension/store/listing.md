@@ -7,7 +7,7 @@ Use English and the name Clackety. The manifest supplies the short description a
 ```text
 Give your keyboard a little character. Clackety for Chrome plays mechanical keyboard sounds as you type.
 
-Pick from 23 keyboards, from Cherry MX Black to IBM Buckling Spring. Press Play to hear a sample. Adjust the volume in the popup. Open Settings to fine-tune the pitch and stereo width.
+Pick from 25 keyboards, from Cherry MX Black to IBM Buckling Spring. Press Play to hear a sample. Adjust the volume in the popup. Open Settings to fine-tune the pitch and stereo width.
 
 Customize a single key or a group of keys. Mix sounds from different packs, change pitch and volume, mute a key or use your own recording. Choose Settings → Keyboard → Import and open a Mechvibes or Thock keyboard ZIP, or open a saved Clackety keyboard.
 
