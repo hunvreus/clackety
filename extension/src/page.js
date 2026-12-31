@@ -1,4 +1,4 @@
-import { readKeyboard } from './layout-store.js'
+import { board, readKeyboard } from './layout-store.js'
 import { clackety } from './engine/index.js'
 import { applyAudio, editable, preferences, selected, siteFor } from './rules.js'
 
@@ -58,15 +58,14 @@ export async function attach() {
   }
 
   async function loadVoice(next, player) {
-    const version = settings.custom
+    const version = board(settings)?.revision
     if (version && keyboard?.revision !== version) {
       const result = await readKeyboard(settings, keyboard)
-      if (settings.custom !== version || voice !== next || sound !== player) return
+      if (board(settings)?.revision !== version || voice !== next || sound !== player) return
       keyboard = result
     }
     const layout = keyboard?.layout
-    if (next === 'imported' && !layout?.imported) throw Error('Missing imported keyboard')
-    await player.setSwitch(version && layout ? { ...layout, base: next } : next)
+    await player.setSwitch(version && layout ? layout : next)
   }
 
   function prepare(next) {
@@ -93,7 +92,7 @@ export async function attach() {
 
   // Never play a fallback key during a layout read or replay a backlog
   // when a slow decode finishes after the user has already stopped typing.
-  async function play(code, phase, tap) {
+  async function play(code, phase, tap, modifiers) {
     const player = sound, request = loading, current = session
     if (request) {
       await request
@@ -106,7 +105,7 @@ export async function attach() {
     if (!tap.skip && player) {
       const remaining = phase === 'down' ? 150 - (performance.now() - tap.start) : 150
       if (remaining <= 0) { tap.skip = true; return }
-      await player.play(code, phase, remaining)
+      await player.play(code, phase, remaining, modifiers)
       if (phase === 'down' && performance.now() - tap.start > 150) tap.skip = true
     }
   }
@@ -156,14 +155,15 @@ export async function attach() {
     const previous = settings
     if (changes.settings) {
       settings = preferences(changes.settings.newValue)
+      if (settings.mix?.mouseSound !== previous.mix?.mouseSound) buttons.clear()
       scheduleWake()
       if (sound) applyAudio(sound, settings)
     }
-    if (settings.custom !== previous.custom || settings.voice !== previous.voice) {
+    if (board(settings)?.revision !== board(previous)?.revision || settings.voice !== previous.voice) {
       clear()
       retryAt = 0
       voice = loading = undefined
-      if (!settings.custom) keyboard = undefined
+      if (!board(settings)?.revision) keyboard = undefined
       reset()
     } else if (changes.grants || previous.paused !== settings.paused ||
       previous.sleepUntil !== settings.sleepUntil || previous.mix?.mouse !== settings.mix?.mouse ||
@@ -219,7 +219,7 @@ export async function attach() {
     if (!prepare(next)) return
     const tap = { start: performance.now(), skip: false }
     held.set(event.code, tap)
-    tap.down = play(event.code, 'down', tap).catch(() => { tap.skip = true })
+    tap.down = play(event.code, 'down', tap, event).catch(() => { tap.skip = true })
   }, { capture: true, signal })
   window.addEventListener('keyup', event => {
     if (!event.isTrusted) return

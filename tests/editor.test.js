@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { zipSync, strToU8 } from 'fflate'
 import { readPack } from '../assets/import-pack.js'
 
@@ -46,22 +46,15 @@ test('imported names stay portable and empty recordings cannot replace a key', (
   })), /empty file/)
 })
 
-test('offline editor uses only packaged engine and scripts', () => {
-  const html = readFileSync('extension/dist/editor.html', 'utf8')
-  for (const id of ['theme', 'edit-panel', 'selection', 'palette', 'tile', 'undo', 'redo', 'tune', 'groups'])
+test('the offline key editor opens inside settings with explicit draft controls', () => {
+  const html = readFileSync('extension/dist/options.html', 'utf8')
+  for (const id of ['selection-label', 'key-sound', 'key-muted', 'undo', 'redo', 'inspector', 'play-key', 'groups', 'cancel', 'done'])
     assert.ok(html.includes('id="' + id + '"'), id)
-  assert.doesNotMatch(html, /id="(paint|pick|range)"|Import ZIP/)
-  assert.match(html, /aria-roledescription="carousel"/)
-  const pages = html.match(/<div class="button-group" role="group" aria-label="Scroll switches">([\s\S]*?)<\/div>/)[1]
-  assert.equal(pages.match(/class="btn" data-variant="outline"/g).length, 2)
-  assert.match(html, /class="btn switch-pick"/)
-  assert.match(html, /class="btn listen"/)
-  assert.doesNotMatch(html, /<script>|(?:src|action)="https?:|__STORE_ID__|clackety:review|id="accept"/)
-  assert.match(html, /href="https:\/\/mechvibes\.com\/sound-packs\?type=keyboard"/)
-  assert.match(html, /Import pack/)
-  assert.match(html, /href="options.html"/)
-  const main = html.match(/src="(\/assets\/editor-[^"]+\.js)"/)[1]
-  assert.match(readFileSync('extension/dist' + main, 'utf8'), /\/engine\/index\.js/)
+  assert.match(html, /<dialog id="edit-panel"/)
+  assert.doesNotMatch(html, /id="(theme|paint|pick|range)"|carousel|<script>|(?:src|action)="https?:/)
+  assert.match(readFileSync('extension/dist/editor.html', 'utf8'), /options.html#\/keyboard\/edit/)
+  const main = readdirSync('extension/dist/assets').find(file => /^editor-.*\.js$/.test(file))
+  assert.match(readFileSync('extension/dist/assets/' + main, 'utf8'), /\/engine\/index\.js/)
 })
 
 test('Thock packs keep separate press and release samples and respect the selected category', () => {
@@ -99,7 +92,7 @@ test('exported layouts reopen with per-key edits and reject malformed assignment
   assert.deepEqual(saved, layout)
   for (const overrides of [[], { KeyA: 'mute' }, { KeyA: { muted: 'false' } }, { Space: { voice: 'imported' } }])
     assert.throws(() => checkLayout({ ...saved, overrides }, builtin))
-  assert.match(readFileSync('extension/dist/editor.html', 'utf8'), /accept="\.zip,\.json,\.clackety"/)
+  assert.match(readFileSync('extension/dist/options.html', 'utf8'), /accept="\.zip,\.json,\.clackety"/)
 })
 
 test('volume edits and tab previews keep recorded audio out of metadata writes and reads', async t => {

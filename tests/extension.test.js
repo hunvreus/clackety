@@ -11,6 +11,7 @@ import {
   defaults,
   editable,
   preferences,
+  returnNames,
   patterns,
   selected,
   siteFor,
@@ -133,33 +134,59 @@ test('Chrome ZIP contains the unpacked extension and byte-identical lazy audio',
     assert.ok(!png.equals(files[manifest.icons[size]]))
   }
   assert.equal(manifest.host_permissions, undefined)
+  assert.ok(manifest.permissions.includes('unlimitedStorage'))
   const popup = text(manifest.action.default_popup)
   assert.match(popup, /for="mode">Play on/)
-  assert.match(popup, /role="switch" aria-label="Clackety sounds"/)
-  assert.ok(popup.includes('No sites selected'))
+  assert.match(popup, /role="switch" aria-label="Enable Clackety"/)
+  assert.match(popup, /id="empty" role="status"/)
   assert.doesNotMatch(popup, /allow-all|Allow access to all sites/)
   assert.doesNotMatch(popup, /Open a website to add it/)
-  assert.match(popup, /<kbd id="shortcut">/)
+  const footer = popup.match(/<footer>([\s\S]*?)<\/footer>/)[1]
+  assert.match(footer, /id="options"[\s\S]*id="mode"/)
+  assert.doesNotMatch(footer, /id="shortcut"/)
   assert.match(popup, /Some sites/)
   assert.match(popup, /All sites/)
   assert.doesNotMatch(popup, /id="pick"|id="summary"/)
-  assert.doesNotMatch(popup, /<details|id="(tone|pitch|pad|stereo|mouseSound|width)"|Sound settings<\/summary>/)
-  assert.match(popup, /href="editor.html"/)
+  assert.doesNotMatch(popup, /<details|id="(tone|pitch|pad|stereo|width)"|Sound settings<\/summary>/)
+  assert.doesNotMatch(popup, /href="editor.html"/)
+  const rows = ['sleep', 'resume', 'power', 'volume', 'voice', 'mouseSound', 'options', 'mode', 'sites'].map(id => popup.indexOf('id="' + id + '"'))
+  assert.ok(rows.every((row, i) => row >= 0 && (!i || rows[i - 1] < row)))
+  assert.match(popup, /id="test-mouse"/)
+  assert.match(popup, /<button id="sleep"[^>]+aria-haspopup="menu"/)
+  assert.match(popup, /id="durations" role="menu"/)
+  assert.match(popup, /id="resume"/)
   assert.match(popup, /id="options"/)
   assert.equal(manifest.options_page, 'options.html')
   const page = text(manifest.options_page)
+  assert.match(popup, /<h1>Clackety<\/h1>/)
+  assert.match(page, /<h1 class="wordmark">Clackety for Chrome<\/h1>/)
+  assert.doesNotMatch(page, /id="theme"/)
+  assert.match(page, /<h1 id="pane-title">Keyboard<\/h1>/)
+  assert.match(page, /id="key-count" hidden/)
+  for (const [, label] of page.matchAll(/<(?:a|button) [^>]*class="link"[^>]*>(.*?)<\/(?:a|button)>/g))
+    assert.match(label, /^[^<]+<svg .+<\/svg>$/)
+  const pages = ['keyboard', 'mouse', 'playback', 'general', 'about']
+  assert.deepEqual([...page.matchAll(/data-page="(\w+)"/g)].map(m => m[1]), pages)
+  assert.deepEqual([...page.matchAll(/href="#\/(\w+)"/g)].map(m => m[1]), pages)
+  for (const id of ['voice', 'mouseSound']) {
+    assert.equal(page.split('data-cycle="' + id + '"').length, 3)
+  }
+  assert.ok(Object.keys(files).some(path => /^assets\/options-.*\.js$/.test(path) && text(path).includes('return-options')))
   for (const id of ['tone', 'pitch', 'width', 'keyboardVolume', 'releaseVolume', 'mouseVolume',
-    'mouseSound', 'test-mouse', 'ding', 'muteMedia', 'muteModifiers', 'soften', 'reset-mix']) {
+    'mouseSound', 'test-mouse', 'mouseReleaseVolume', 'returnSound', 'test-return', 'returnVolume', 'shiftReturnOnly', 'muteMedia', 'muteModifiers', 'soften', 'reset-mix']) {
     assert.ok(page.includes('id="' + id + '"'), id)
   }
-  assert.match(page, /href="editor.html"/)
+  for (const id of ['customize', 'edit-panel', 'import-mouse', 'mouse-pack', 'forget-mouse'])
+    assert.ok(page.includes('id="' + id + '"'), id)
   assert.doesNotMatch(page, /<script>|(?:src|action)="https?:|<!-- (switches|mice|navigation) -->/)
   assert.ok(files['preview.js'])
   assert.match(popup, /id="mouse" type="checkbox"/)
   assert.ok(manifest.web_accessible_resources[0].resources.includes('engine/generated/*.flac'))
   assert.ok(files['engine/catalog.js'].length < 100_000)
-  const { catalog, mice } = await import('../dist/catalog.js')
-  for (const [id, loader] of Object.entries({ ...catalog, ...mice })) {
+  const { catalog, mice, accents } = await import('../dist/catalog.js')
+  assert.deepEqual(Object.keys(returnNames).filter(id => id !== 'off').sort(), Object.keys(accents).sort())
+  const returns = Object.fromEntries(Object.entries(accents).map(([id, load]) => ['return-' + id, load]))
+  for (const [id, loader] of Object.entries({ ...catalog, ...mice, ...returns })) {
     const { default: pack } = await loader()
     assert.ok(Buffer.from(pack.data, 'base64').equals(files['engine/generated/' + id + '.flac']), id)
   }
@@ -167,7 +194,7 @@ test('Chrome ZIP contains the unpacked extension and byte-identical lazy audio',
   assert.ok(!files['pick.js'])
   assert.equal(text('sample.js'), readFileSync('assets/sample.js', 'utf8'))
   assert.deepEqual(
-    [...popup.matchAll(/<option value="([^"]+)"/g)]
+    [...popup.match(/<select id="voice"[\s\S]*?<\/select>/)[0].matchAll(/<option value="([^"]+)"/g)]
       .map((match) => match[1])
       .slice(0, switches.length),
     switches,
@@ -178,7 +205,7 @@ test('Chrome ZIP contains the unpacked extension and byte-identical lazy audio',
     Object.keys(files)
       .filter((f) => f.startsWith('engine/generated/'))
       .sort(),
-    [...switches, ...Object.keys(mice)].map((s) => 'engine/generated/' + s + '.flac').sort(),
+    [...switches, ...Object.keys(mice), ...Object.keys(returns)].map((s) => 'engine/generated/' + s + '.flac').sort(),
   )
 })
 
@@ -332,10 +359,11 @@ test('the popup preserves pause and saved sites across audio and access changes'
   const controls = {}
   const pending = {}
   globalThis.document = {
-    documentElement: { dataset: {} },
+    documentElement: { dataset: {} }, addEventListener() {},
+    querySelectorAll: () => [],
     getElementById(id) {
       return controls[id] ??= {
-        style: { setProperty() {} }, replaceChildren() {},
+        style: { setProperty() {} }, replaceChildren() {}, focus() {}, parentElement: { setAttribute() {} },
         setAttribute(name, value) { this[name] = value },
       }
     },
@@ -345,6 +373,7 @@ test('the popup preserves pause and saved sites across audio and access changes'
     tabs: { query: async () => [{ url: site }] },
     commands: { getAll: async () => [] },
     permissions: {
+      contains: async () => true,
       request({ origins }) {
         requests++
         assert.deepEqual(origins, requests === 1 ? [site + '/*'] : all)
@@ -379,8 +408,38 @@ test('the popup preserves pause and saved sites across audio and access changes'
   await import('../extension/src/popup.js')
   assert.equal(controls.power.checked, true)
   assert.equal(controls.pitch, undefined)
+  assert.equal(controls.sleep.disabled, true)
+  assert.match(controls.empty.textContent, /text fields/)
+  saved = { ...defaults, everywhere: true }
+  changed({ settings: { newValue: saved } })
+  assert.equal(controls.sleep.disabled, false)
   await controls.options.onclick()
   assert.equal(optionsOpened, 1)
+  const pauseFor = async value => {
+    controls.durations.hidden = true
+    const item = { value, focus() {}, closest() { return this } }
+    controls.durations.querySelectorAll = () => [item]
+    controls.sleep.onclick()
+    assert.equal(controls.sleep['aria-expanded'], 'true')
+    await controls.durations.onclick({ target: item })
+    assert.equal(controls.sleep['aria-expanded'], 'false')
+    assert.equal(controls.durations.hidden, true)
+  }
+  await pauseFor('15')
+  assert.ok(saved.sleepUntil > Date.now())
+  assert.match(controls['pause-label'].textContent, /^Paused until /)
+  assert.equal(controls.power.checked, true)
+  assert.equal(controls.resume.hidden, false)
+  await pauseFor('30')
+  assert.ok(saved.sleepUntil > Date.now() + 29 * 60000)
+  await pauseFor('0')
+  assert.equal(saved.sleepUntil, undefined)
+  assert.equal(controls.resume.hidden, true)
+  assert.equal(controls['pause-label'].textContent, 'Pause')
+  controls.mouseSound.value = 'classic'
+  await controls.mouseSound.onchange()
+  assert.equal(saved.mix.mouseSound, 'classic')
+  assert.ok(!saved.mix.mouse)
   controls.volume.valueAsNumber = 180
   controls.volume.oninput()
   saved = { ...defaults, paused: true, voice: 'cherry-mx-red-abs', custom: 'new-layout' }
@@ -428,6 +487,19 @@ test('the popup preserves pause and saved sites across audio and access changes'
   }
   assert.equal(requests, 4)
   assert.deepEqual(pending, {})
+  chrome.permissions.contains = async () => false
+  changed({ settings: { newValue: { ...saved, everywhere: true } } })
+  await Promise.resolve()
+  assert.equal(controls.restore.hidden, false)
+  assert.equal(controls.add.hidden, true)
+  assert.match(controls['access-note'].textContent, /all sites/)
+  chrome.permissions.request = async ({ origins }) => {
+    assert.deepEqual(origins, all)
+    chrome.permissions.contains = async () => true
+    return true
+  }
+  await controls.restore.onclick()
+  assert.equal(controls.sites.hidden, true)
 })
 
 test('sleep ends on the stored deadline even when the service worker is idle', async t => {
@@ -435,7 +507,7 @@ test('sleep ends on the stored deadline even when the service worker is idle', a
   const timed = { ...defaults, everywhere: true, sleepUntil: 11_000 }
   const permissions = { contains: async () => true }
   assert.equal(selected(timed, site), undefined)
-  assert.equal(await toolbarState(timed, site, permissions), 'Sleeping')
+  assert.equal(await toolbarState(timed, site, permissions), 'Paused')
   t.mock.timers.tick(1000)
   assert.equal(selected(timed, site), defaults.voice)
   assert.equal(await toolbarState(timed, site, permissions), 'Active')
@@ -452,7 +524,7 @@ test('Sound options keep edits local to their fields and preserve the last posit
     return controls.get(id)
   }
   globalThis.document = {
-    documentElement: { dataset: { theme: 'light' } }, getElementById: control, querySelector: control,
+    documentElement: { dataset: { theme: 'light' } }, getElementById: control, querySelector: control, querySelectorAll: () => [],
   }
   globalThis.matchMedia = () => ({ addEventListener() {} })
   globalThis.chrome = { storage: { local: {
@@ -468,7 +540,23 @@ test('Sound options keep edits local to their fields and preserve the last posit
     delete globalThis.document
     delete globalThis.matchMedia
   })
-  await import('../extension/options/sound.js')
+  const { bindSound } = await import('../extension/options/sound.js')
+  await bindSound()
+  control('volume').value = 95
+  control('volume').oninput()
+  await control('volume').onchange()
+  assert.equal(stored.volume, 0.95)
+  assert.equal(control('key-count').hidden, true)
+  changed({ layout: { newValue: { overrides: { Enter: { muted: true } } } } })
+  assert.equal(control('test-return').disabled, true)
+  assert.equal(control('key-count').textContent, '1 key changed')
+  changed({ settings: { newValue: structuredClone(stored) } })
+  assert.equal(control('test-return').disabled, true, 'a mix update must not re-enable a muted key')
+  changed({ layout: { newValue: { overrides: { KeyA: { tone: 1 }, KeyB: { tone: 2 } } } } })
+  assert.equal(control('key-count').textContent, '2 keys changed')
+  assert.equal(control('test-return').disabled, false)
+  changed({ layout: { newValue: null } })
+  assert.equal(control('key-count').hidden, true)
   assert.equal(control('tone')['aria-valuetext'], '2 semitones')
   assert.equal(control('pitch')['aria-valuetext'], '1%')
   control('width').value = 0
@@ -488,11 +576,54 @@ test('Sound options keep edits local to their fields and preserve the last posit
   assert.equal(stored.width, 0.65)
   assert.equal(stored.mix.mouse, true)
   assert.equal(stored.mix.tone, 2)
+  assert.equal(control('muteModifiers').checked, true)
+  control('muteModifiers').checked = false
+  await control('muteModifiers').onchange()
+  assert.equal(stored.mix.muteModifiers, true)
+  assert.equal(control('return-options').hidden, true)
+  stored.mix.ding = true
+  stored.mix.releaseVolume = 0.4
+  changed({ settings: { newValue: structuredClone(stored) } })
+  assert.equal(control('return-options').hidden, false)
+  assert.equal(control('returnSound').value, 'typewriter')
+  assert.equal(control('returnVolume').value, 75)
+  assert.equal(control('mouseReleaseVolume').value, 40)
+  control('releaseVolume').value = 55
+  await control('releaseVolume').onchange()
+  assert.equal(stored.mix.mouseReleaseVolume, 0.4)
+  assert.equal(stored.mix.returnSound, 'typewriter')
+  assert.equal(stored.mix.ding, undefined)
   stored.custom = 'my-keyboard'
+  stored.mix.mouseSound = 'tactile'
+  t.after(() => { delete globalThis.confirm })
+  globalThis.confirm = () => false
   await control('reset-mix').onclick()
-  assert.deepEqual(stored.mix, {})
+  assert.equal(stored.volume, 0.95)
+  globalThis.confirm = () => true
+  await control('reset-mix').onclick()
+  assert.equal(stored.volume, defaults.volume)
+  assert.deepEqual(stored.mix, { mouseSound: 'tactile' })
   assert.equal(stored.width, 0.6)
   assert.equal(stored.custom, 'my-keyboard')
   assert.equal(stored.paused, true)
   assert.deepEqual(stored.sites, [site])
+})
+
+test('imported mouse audio stays lazy and stable across volume changes', async t => {
+  const id = 'mouse:12345678-1234-1234-1234-123456789abc'
+  const pack = { name: 'Mouse' }
+  const reads = []
+  globalThis.chrome = { storage: { local: {
+    async get(key) { reads.push(key); return { [id]: pack } },
+  } } }
+  t.after(() => { delete globalThis.chrome })
+  const sources = []
+  const player = { setVolume() {}, setStereo() {}, setMix(mix) { sources.push(mix.mouseSound) } }
+  const settings = preferences({ ...defaults, mix: { mouseSound: id, mouse: true } })
+  applyAudio(player, settings)
+  applyAudio(player, { ...settings, volume: 0.4 })
+  assert.equal(sources[0], sources[1])
+  assert.deepEqual(reads, [])
+  assert.equal(await sources[0](), pack)
+  assert.deepEqual(reads, [id])
 })

@@ -95,18 +95,11 @@ header {
   }
 }
 .brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.22em;
   margin-right: auto;
   font:
     40px/1 'Instrument Serif',
     serif;
   letter-spacing: -0.045em;
-}
-.brand img {
-  width: 0.82em;
-  height: 0.82em;
 }
 .mast a:hover,
 .mast a:focus-visible {
@@ -752,6 +745,16 @@ footer nav a {
 footer a:is(:hover, :focus-visible) {
   color: var(--ring);
   text-decoration-color: currentColor;
+}
+@media (max-width: 510px) {
+  footer {
+    flex-direction: column-reverse;
+    gap: 12px;
+  }
+  footer nav {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
 }
 @media (max-width: 920px) {
   .snippet code {

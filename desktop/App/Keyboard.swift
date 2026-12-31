@@ -23,6 +23,20 @@ struct Keyboard {
         return base
     }
 
+    var previewKeys: [String] {
+        func playable(_ code: String) -> Bool {
+            let edit = settings(code)
+            guard code != "default", edit.muted != true, edit.volume != 0 else { return false }
+            let keys = source(code).keys
+            let samples = keys[code] ?? (code == "NumpadEnter" ? keys["Enter"] : nil) ?? keys["default"]
+            return samples?.down.isEmpty == false
+        }
+        let preferred = ["KeyA", "KeyS", "Space", "KeyK", "Enter"].filter(playable)
+        if !preferred.isEmpty { return preferred }
+        let candidates = Set(base.keys.keys).union(edits.keys)
+        return Array(candidates.sorted().filter(playable).prefix(5))
+    }
+
     // Flatten Mac-only references to other keyboards into a portable file.
     // Referenced imported samples share one file table across all keys.
     func export(name: String) throws -> Data {

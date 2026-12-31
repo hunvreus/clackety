@@ -16,16 +16,34 @@ export function siteFor(url) {
   return protocol + '//' + hostname
 }
 
+export const returnNames = {
+  off: 'Off', typewriter: 'Typewriter', 'small-bell': 'Small bell', glass: 'Glass',
+  ceramic: 'Ceramic', woodblock: 'Woodblock', kalimba: 'Kalimba', pop: 'Pop',
+}
+
 export const tuning = {
-  keyboardVolume: 1, releaseVolume: 0.75, mouseVolume: 1,
+  keyboardVolume: 1, releaseVolume: 0.75, mouseVolume: 1, mouseReleaseVolume: 0.75,
   tone: 0, pitch: 0.01, soften: false, muteModifiers: false,
-  mouseSound: 'orochi', mouse: false, ding: false, muteMedia: false,
+  mouseSound: 'orochi', mouse: false, muteMedia: false,
+  returnSound: 'off', returnVolume: 0.75, shiftReturnOnly: false,
+}
+
+// Sound data stays out of settings, including frequent slider and site updates.
+const mouseId = /^mouse:[0-9a-f-]{36}$/
+let activeMouse
+function mouseSource(id) {
+  if (!mouseId.test(id)) return id
+  if (activeMouse?.id !== id) {
+    activeMouse = { id, load: async () => (await chrome.storage.local.get(id))[id] }
+  }
+  return activeMouse.load
 }
 
 function validControl([name, value]) {
   if (!Object.hasOwn(tuning, name) || typeof value !== typeof tuning[name]) return false
   if (typeof value === 'boolean') return true
-  if (name === 'mouseSound') return ['orochi', 'soft', 'crisp', 'classic', 'tactile'].includes(value)
+  if (name === 'returnSound') return Object.hasOwn(returnNames, value)
+  if (name === 'mouseSound') return mouseId.test(value) || ['orochi', 'soft', 'crisp', 'classic', 'tactile'].includes(value)
   if (name === 'tone') return Number.isFinite(value) && Math.abs(value) <= 12
   return Number.isFinite(value) && value >= 0 && value <= (name === 'pitch' ? 1 : 2)
 }
@@ -48,10 +66,20 @@ export function preferences(value) {
     value = { ...value }
     delete value.width
   }
+  // Recover a stale picker after a removed import, preserving pre-library
+  // keyboards whose embedded recordings are still under the legacy keys.
+  if ((value.voice.startsWith('keyboard:') || value.voice === 'imported') &&
+      !value.boards?.[value.voice]?.name && !(value.voice === 'imported' && !value.boards && value.custom))
+    value = { ...value, voice: defaults.voice }
   if (mix !== undefined) {
     const fields = Object.entries(mix || {})
-    if (!mix || typeof mix !== 'object' || Array.isArray(mix) || !fields.every(validControl))
-      value = { ...value, mix: Object.fromEntries(fields.filter(validControl)) }
+    const sharedRelease = mix?.releaseVolume !== undefined && mix.mouseReleaseVolume === undefined
+    if (sharedRelease || !mix || typeof mix !== 'object' || Array.isArray(mix) || !fields.every(validControl)) {
+      const clean = Object.fromEntries(fields.filter(validControl))
+      if (mix?.ding === true && !clean.returnSound) clean.returnSound = 'typewriter'
+      if (sharedRelease && clean.releaseVolume !== undefined) clean.mouseReleaseVolume = clean.releaseVolume
+      value = { ...value, mix: clean }
+    }
   }
   if (Array.isArray(value.sites)) return value
   // Older field picks and exclusions must not silently become site-wide grants.
@@ -63,7 +91,9 @@ export function preferences(value) {
 export function applyAudio(player, settings) {
   player.setVolume(settings.volume)
   player.setStereo(settings.stereo ? settings.width ?? 0.6 : 0)
-  player.setMix?.({ ...tuning, ...settings.mix })
+  const mix = { ...tuning, ...settings.mix }
+  mix.mouseSound = mouseSource(mix.mouseSound)
+  player.setMix?.(mix)
 }
 
 export function asleep(settings) {

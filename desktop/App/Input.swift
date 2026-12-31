@@ -46,15 +46,30 @@ private func modifierDown(_ id: Int, _ flags: CGEventFlags) -> Bool {
 }
 
 // A listen-only tap cannot consume shortcuts. Register them with macOS only
-// when explicitly enabled and fail the whole set if another app owns one.
+// when explicitly enabled and suppress only registered combinations.
 final class HotKeys {
-    static let codes: [Int] = [40, 43, 47, 46]
+    struct Registration {
+        var active = Set<Shortcut>()
+        var conflicts = Set<Int>()
+
+        init() {}
+        init(_ bindings: [Int: Shortcut], register: (Int, Shortcut) -> Bool) {
+            for (code, binding) in bindings.sorted(by: { $0.key < $1.key }) {
+                if !active.contains(binding) && register(code, binding) {
+                    active.insert(binding)
+                } else {
+                    conflicts.insert(code)
+                }
+            }
+        }
+    }
+    private(set) var registration = Registration()
     private static let signature: OSType = 0x436c6b79 // Clky
     private var registrations: [EventHotKeyRef] = []
     private var handler: EventHandlerRef?
     private let action: (Int) -> Void
 
-    init?(action: @escaping (Int) -> Void) {
+    init?(_ bindings: [Int: Shortcut], action: @escaping (Int) -> Void) {
         self.action = action
         var type = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
         guard InstallEventHandler(GetApplicationEventTarget(), { _, event, context in
@@ -66,12 +81,13 @@ final class HotKeys {
             Unmanaged<HotKeys>.fromOpaque(context).takeUnretainedValue().action(Int(hotkey.id))
             return noErr
         }, 1, &type, Unmanaged.passUnretained(self).toOpaque(), &handler) == noErr else { return nil }
-        for code in Self.codes {
+        registration = Registration(bindings) { code, binding in
             let id = EventHotKeyID(signature: Self.signature, id: UInt32(code))
             var ref: EventHotKeyRef?
-            guard RegisterEventHotKey(id.id, UInt32(optionKey | shiftKey), id, GetApplicationEventTarget(), 0, &ref) == noErr,
-                  let ref else { return nil }
+            guard RegisterEventHotKey(UInt32(binding.key), binding.modifiers, id, GetApplicationEventTarget(), 0, &ref) == noErr,
+                  let ref else { return false }
             registrations.append(ref)
+            return true
         }
     }
     deinit {
@@ -86,9 +102,9 @@ final class Input {
     private var held = Set<Int>()
     private var capsLock: Bool?
     var active: Bool { tap != nil }
-    var key: ((String, Bool, Bool) -> Void)?
+    var key: ((String, Bool, Bool, CGEventFlags) -> Void)?
     var mouse: ((String, Bool, Double) -> Void)?
-    var shortcuts = false
+    var shortcuts = Set<Shortcut>()
     var mouseEnabled = false
 
     func start() -> Bool {
@@ -151,17 +167,16 @@ final class Input {
             if modifier && id == 57 {
                 guard capsLock != down else { return }
                 capsLock = down
-                key?(codes[id], true, true)
-                key?(codes[id], false, true)
+                key?(codes[id], true, true, event.flags)
+                key?(codes[id], false, true, event.flags)
                 return
             }
-            if shortcuts && event.flags.intersection([.maskAlternate, .maskShift, .maskCommand, .maskControl]) == [.maskAlternate, .maskShift],
-               HotKeys.codes.contains(id) { return }
+            if !shortcuts.isEmpty && shortcuts.contains(Shortcut(key: id, flags: event.flags)) { return }
             if down {
                 if !held.insert(id).inserted && modifier { return }
             }
             else if held.remove(id) == nil { return }
-            key?(codes[id], down, modifier)
+            key?(codes[id], down, modifier, event.flags)
         } else {
             guard mouseEnabled else { return }
             // Avoid layering the active clicks over previews in Clackety.

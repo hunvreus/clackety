@@ -85,7 +85,7 @@ test('the packaged player pairs Tab across focus changes and stops on permission
   const host = { shadowRoot: { activeElement: textarea } }
   const settings = { sites: [site], voice: 'novelkeys-cream', volume: 0.5, stereo: false }
   const matches = [site + '/*']
-  const decoded = Array.from({ length: 3 }, () => Promise.withResolvers())
+  const decoded = Array.from({ length: 4 }, () => Promise.withResolvers())
   const wake = Promise.withResolvers()
   let context, suspended = 0, decodes = 0
   const listeners = {}
@@ -188,6 +188,36 @@ test('the packaged player pairs Tab across focus changes and stops on permission
   await new Promise(resolve => setImmediate(resolve))
   t.mock.timers.tick(5001)
   assert.equal(suspended, 5, 'an orphaned press cannot keep a tab awake forever')
+  document.activeElement = textarea
+  const withReturn = { ...settings, mix: { returnSound: 'glass', shiftReturnOnly: true } }
+  change({ settings: { newValue: withReturn } })
+  await decoded[3].promise
+  await new Promise(resolve => setImmediate(resolve))
+  const beforeEnter = plays
+  for (const patch of [{}, { shiftKey: true, ctrlKey: true }, { shiftKey: true }]) {
+    key('keydown', 'Enter', textarea, patch)
+    key('keyup', 'Enter', textarea)
+    await new Promise(resolve => setImmediate(resolve))
+  }
+  assert.equal(plays - beforeEnter, 7, 'three key pairs and one Shift+Enter sound')
+  const id = 'keyboard:test'
+  const custom = { ...withReturn, voice: id, boards: { [id]: { name: 'Quiet Enter', revision: 'v1' } } }
+  chrome.storage.local.get = async () => ({
+    ['layout:' + id]: { base: settings.voice, overrides: { Enter: { muted: true } } },
+  })
+  async function tapEnter(next) {
+    change({ settings: { newValue: next } })
+    key('keydown', 'Enter', textarea)
+    key('keyup', 'Enter', textarea)
+    await new Promise(resolve => setImmediate(resolve))
+  }
+  await tapEnter(custom)
+  assert.equal(plays - beforeEnter, 7, 'an imported keyboard can mute Enter')
+  await tapEnter({ ...custom, voice: settings.voice })
+  assert.equal(plays - beforeEnter, 9, 'the original keyboard still plays both phases')
+  await tapEnter(custom)
+  assert.equal(plays - beforeEnter, 9, 'the edit follows the imported keyboard')
+  t.mock.timers.tick(60_001)
   t.mock.timers.tick(90_001)
   assert.equal(closed, 2, 'idle tabs release their decoded samples')
   change({ settings: { newValue: { ...settings, paused: true } } })

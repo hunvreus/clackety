@@ -1,9 +1,8 @@
 import { vorbisDecoder } from './vorbis.js'
-import { zipSync, strToU8 } from 'fflate'
+import { testDesktop } from './test-desktop.js'
 import { mousePacks } from '../assets/mouse-packs.js'
-import { readPack } from '../assets/import-pack.js'
 import { signDesktop } from './sign-desktop.js'
-import assert from 'node:assert/strict'
+import { archiveStore } from './mac-store.js'
 import { execFileSync as run, spawnSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, copyFileSync, readdirSync, renameSync, rmSync } from 'node:fs'
 import { Resvg } from '@resvg/resvg-js'
@@ -14,10 +13,12 @@ if (process.platform !== 'darwin') throw Error('Build Clackety.app on macOS.')
 const testOnly = process.argv.includes('--test-only')
 const release = process.argv.includes('--release')
 const organizer = process.argv.includes('--archive')
-if ([testOnly, release, organizer].filter(Boolean).length > 1) throw Error('Choose one of --test-only, --archive or --release.')
+const appStore = process.argv.includes('--app-store')
+if ([testOnly, release, organizer, appStore].filter(Boolean).length > 1)
+  throw Error('Choose one of --test-only, --archive, --app-store or --release.')
 if (release && (!process.env.CLACKETY_SIGN_IDENTITY?.trim() || process.env.CLACKETY_SIGN_IDENTITY.trim() === '-'))
   throw Error('Set CLACKETY_SIGN_IDENTITY to a Developer ID Application identity for a release. Omit --release for local builds.')
-const universal = testOnly || release || organizer
+const universal = testOnly || release || organizer || appStore
 const destination = 'desktop/dist/Clackety.app'
 mkdirSync('desktop/dist', { recursive: true })
 const stage = mkdtempSync('desktop/dist/.build-')
@@ -30,7 +31,6 @@ if (!universal && process.argv.includes('--swift') && existsSync(destination)) {
   cpSync(destination, app, { recursive: true })
 } else {
   for (const dir of [assets, contents + '/MacOS']) mkdirSync(dir, { recursive: true })
-  for (const name of ['LICENSE', 'NOTICE.md']) copyFileSync(name, assets + '/' + name)
   const icons = stage + '/Clackety.iconset'
   mkdirSync(icons, { recursive: true })
   for (const size of [16, 32, 128, 256, 512]) {
@@ -41,7 +41,6 @@ if (!universal && process.argv.includes('--swift') && existsSync(destination)) {
   }
   run('iconutil', ['-c', 'icns', icons, '-o', assets + '/Clackety.icns'])
   writeFileSync(assets + '/Keyboards.json', JSON.stringify(switches.map(id => ({ id, name: label(id) }))))
-  writeFileSync(assets + '/MousePacks.json', JSON.stringify(mousePacks))
   for (const id of [...switches, ...mousePacks.map(pack => pack.id)]) {
     const { default: pack } = await import('../dist/' + (id === 'orochi' ? id : 'generated/' + id) + '.js')
     writeFileSync(assets + '/' + id + '.json', JSON.stringify(pack.keys))
@@ -50,6 +49,13 @@ if (!universal && process.argv.includes('--swift') && existsSync(destination)) {
       { input: Buffer.from(pack.data, 'base64') })
   }
 }
+for (const name of ['LICENSE', 'NOTICE.md']) copyFileSync(name, assets + '/' + name)
+for (const name of readdirSync('assets/return').filter(name => name.endsWith('.wav')))
+  copyFileSync('assets/return/' + name, assets + '/' + name)
+writeFileSync(assets + '/MousePacks.json', JSON.stringify(mousePacks))
+const font = 'node_modules/@fontsource/instrument-serif/'
+copyFileSync(font + 'files/instrument-serif-latin-400-normal.woff2', assets + '/InstrumentSerif.woff2')
+copyFileSync(font + 'LICENSE', assets + '/FONT-LICENSE.txt')
 const { build } = await import('vite')
 const parser = await build({ configFile: false, logLevel: 'error', build: {
   write: false, lib: { entry: 'desktop/import.js', formats: ['iife'], name: 'PackReader' },
@@ -76,16 +82,21 @@ for (const scale of [1, 2]) {
   writeFileSync(assets + '/MenuReturn' + (scale === 2 ? '@2x' : '') + '.png', image.render().asPng())
 }
 copyFileSync('desktop/Info.plist', contents + '/Info.plist')
+copyFileSync('desktop/PrivacyInfo.xcprivacy', assets + '/PrivacyInfo.xcprivacy')
 const sources = readdirSync('desktop/App').filter(name => name.endsWith('.swift')).map(name => 'desktop/App/' + name)
 const development = !universal && !process.env.CLACKETY_SIGN_IDENTITY
 const flags = development ? ['-D', 'CLACKETY_DEVELOPMENT'] : []
 const nativeArch = process.arch === 'arm64' ? 'arm64' : 'x86_64'
 const architectures = universal ? ['arm64', 'x86_64'] : [nativeArch]
 const decoder = vorbisDecoder(stage, assets)
+if (appStore) {
+  archiveStore(stage, assets, decoder, architectures)
+  process.exit(0)
+}
 const binaries = architectures.map(arch => {
   const output = universal ? stage + '/Clackety-' + arch : exe
   run('swiftc', [...flags, '-O', '-whole-module-optimization', '-target', arch + '-apple-macos15.0',
-    ...sources, ...decoder(arch), '-o', output], { stdio: 'inherit' })
+    ...sources, ...decoder.swiftFlags, ...decoder.compile(arch), '-o', output], { stdio: 'inherit' })
   return output
 })
 if (universal) run('lipo', ['-create', ...binaries, '-output', exe])
@@ -97,7 +108,7 @@ if (testOnly || organizer) {
 // Exercise the exact archived app without swapping the local Input Monitoring identity.
 const archive = stage + '/Clackety.zip'
 run('ditto', ['-c', '-k', '--sequesterRsrc', '--keepParent', app, archive])
-let checkedExe = exe
+let checkedApp = app
 if (universal) {
   const unpacked = stage + '/unpacked'
   const bundle = unpacked + '/Clackety.app'
@@ -108,50 +119,10 @@ if (universal) {
     if (signature.status !== 0 || !/^Authority=Developer ID Application:/m.test(signature.stderr))
       throw Error('Release signing requires a Developer ID Application certificate.')
   }
-  checkedExe = bundle + '/Contents/MacOS/Clackety'
-  run('lipo', [checkedExe, '-verify_arch', ...architectures])
+  checkedApp = bundle
+  run('lipo', [bundle + '/Contents/MacOS/Clackety', '-verify_arch', ...architectures])
 }
-const fixture = stage + '/keyboard.clackety'
-const imported = readPack(readFileSync('packs/novelkeys-cream.zip'))
-const audio = readFileSync('assets/clicks/click-press.wav').toString('base64')
-writeFileSync(fixture, JSON.stringify({
-  name: 'Test keyboard', base: 'imported', imported,
-  overrides: { Space: { voice: 'cherry-mx-red-abs' }, KeyC: { audio } },
-}))
-const { checkLayout } = await import('../assets/layout.js')
-// Use a real compressed recording for Mechvibes imports, including a
-// distinct key release and a press-only mouse button.
-const ogg = run('ffmpeg', ['-v', 'error', '-i', 'assets/clicks/click-press.wav',
-  '-ac', '2', '-c:a', 'vorbis', '-strict', 'experimental', '-f', 'ogg', 'pipe:1'])
-function mechvibes(name, definitions) {
-  const file = stage + '/' + name + '.zip'
-  writeFileSync(file, zipSync({
-    'pack/config.json': strToU8(JSON.stringify({ name, config_version: 2, audio_file: 'sample.ogg', definitions })),
-    'pack/sample.ogg': ogg,
-  }))
-  return file
-}
-const key = { timing: [[0, 20], [20, 40]] }
-const board = mechvibes('Keyboard', { KeyA: key, Space: key })
-const clicks = mechvibes('Mouse', { MouseLeft: key, MouseRight: { timing: [[0, 30]] } })
-for (const arch of architectures) {
-  if (arch !== nativeArch && !(arch === 'x86_64' && existsSync('/Library/Apple/usr/libexec/oah/libRosettaRuntime'))) {
-    console.log('Verified ' + arch + ' binary. Execution unavailable on this Mac.')
-    continue
-  }
-  const exported = stage + '/roundtrip-' + arch + '.clackety'
-  run('arch', ['-' + arch, checkedExe, '--test', '--packs', 'packs/novelkeys-cream.zip', 'assets/orochi.zip',
-    '--mechvibes', board, clicks, '--layout', fixture, '--export', exported], { stdio: 'inherit' })
-  const result = JSON.parse(readFileSync(exported, 'utf8'))
-  checkLayout(result, id => switches.includes(id))
-  assert.equal(result.base, 'imported')
-  assert.deepEqual(result.imported, JSON.parse(readFileSync(fixture, 'utf8')).imported)
-  assert.equal(result.overrides.KeyC.audio, audio)
-  assert.equal(result.overrides.Space.voice, 'cherry-mx-red-abs')
-  assert.equal(result.overrides.KeyA.voice, 'topre')
-  assert.equal(result.overrides.KeyB.muted, true)
-  console.log('Verified Mac and extension keyboard round trip on ' + arch)
-}
+testDesktop(stage, checkedApp, architectures)
 if (organizer) {
   // Xcode re-signs this local archive when exporting for Direct Distribution.
   const info = JSON.parse(run('plutil', ['-convert', 'json', '-o', '-', contents + '/Info.plist']))

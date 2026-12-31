@@ -7,7 +7,14 @@ export function updateSettings(edit) {
   async function write() {
     const settings = preferences((await chrome.storage.local.get('settings')).settings)
     const extra = edit(settings)
-    if (extra !== false) await chrome.storage.local.set({ settings, ...extra })
+    if (extra === false) return settings
+    try {
+      await chrome.storage.local.set({ settings, ...extra })
+    } catch (error) {
+      if (/quota|disk full|no space/i.test(error.message))
+        throw Error('Not enough storage. Remove an unused pack or free up disk space, then try again.')
+      throw error
+    }
     return settings
   }
   if (globalThis.navigator?.locks) return navigator.locks.request('clackety-settings', write)

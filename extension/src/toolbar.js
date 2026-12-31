@@ -1,8 +1,7 @@
 import { asleep, preferences, selected, siteFor } from './rules.js'
 
 export async function toolbarState(settings, url, permissions) {
-  if (asleep(settings)) return 'Sleeping'
-  if (settings.paused) return 'Paused'
+  if (asleep(settings) || settings.paused) return 'Paused'
   // Chrome hides URLs outside our grants. No tabs permission is needed.
   const site = url && siteFor(url)
   if (selected(settings, site) && (await permissions.contains({ origins: [site + '/*'] })))

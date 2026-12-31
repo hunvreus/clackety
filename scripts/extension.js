@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { Resvg } from '@resvg/resvg-js'
 import { zipSync } from 'fflate'
+import { mousePacks } from '../assets/mouse-packs.js'
 import { switches } from '../dist/index.js'
 import { label } from './switch-label.js'
 import { buildOptions } from './options.js'
@@ -16,10 +17,11 @@ for (const file of readdirSync('extension/src')) {
   if (/\.(js|css|html|json)$/.test(file)) files[file] = readFileSync('extension/src/' + file)
 }
 files['worker.js'] = Buffer.from(files['worker.js'].toString().replace('[/* keyboards */]', JSON.stringify(switches)))
-files['popup.css'] = Buffer.concat([readFileSync('assets/controls.css'), files['popup.css']])
+files['popup.css'] = Buffer.concat([readFileSync('extension/controls.css'), files['popup.css']])
 const options = switches.map((id) => `<option value="${id}">${label(id)}</option>`).join('')
+const mice = mousePacks.map(({ id, name }) => '<option value="' + id + '">' + name + '</option>').join('')
 files['popup.html'] = Buffer.from(
-  inlineIcons(files['popup.html'].toString()).replace('<!-- switches -->', options),
+  inlineIcons(files['popup.html'].toString()).replace('<!-- switches -->', options).replace('<!-- mice -->', mice),
 )
 for (const name of ['index', 'audio']) {
   files['engine/' + name + '.js'] = readFileSync('dist/' + name + '.js')
@@ -28,7 +30,7 @@ files['engine/catalog.js'] = Buffer.from(await binaryCatalog((file, bytes) => {
   files['engine/generated/' + file] = bytes
   return `new URL('./generated/${file}', import.meta.url).href`
 }))
-await buildOptions(files, options)
+await buildOptions(files, options, mice)
 const mark = readFileSync('assets/mark.svg', 'utf8')
 // Desaturate the same artwork at build time. Keep the Return legend white.
 const inactive = mark.replace(/#[0-9a-f]{6}/gi, (hex) => {

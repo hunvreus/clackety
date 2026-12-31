@@ -13,6 +13,8 @@ struct Note {
     var soften = false
     var arrival: UInt64 = 0
     var delay = 0
+    var accentFadeFrames = 0
+    var fadeRemaining = 0
 }
 
 // One producer on the input run loop and one consumer on the audio thread.
@@ -74,6 +76,14 @@ final class Mixer {
         // The earliest event still plays at frame zero.
         let first = i == end ? 0 : pending[i].arrival
         while i != end {
+            // Only retriggering the optional accent shortens its decay.
+            // Leave the physical press, release and all other voices alone.
+            if pending[i].accentFadeFrames > 0 {
+                for index in 0..<Self.voices where active[index].accentFadeFrames > 0
+                        && active[index].sample != nil && active[index].fadeRemaining == 0 {
+                    active[index].fadeRemaining = active[index].accentFadeFrames
+                }
+            }
             // Prefer an idle voice over chopping the tail of a longer sound.
             if active[next].sample != nil {
                 for offset in 1..<Self.voices {
@@ -112,6 +122,17 @@ final class Mixer {
                 let r = clip.right[j] + (clip.right[k] - clip.right[j]) * f
                 left[frame] += (note.mono ? (l + r) * 0.5 : l) * note.left
                 right[frame] += (note.mono ? (l + r) * 0.5 : r) * note.right
+                if note.fadeRemaining > 0 {
+                    note.fadeRemaining -= 1
+                    if note.fadeRemaining == 0 {
+                        note.sample = nil
+                        occupied[note.slot].store(false, ordering: .releasing)
+                        break
+                    }
+                    let factor = Float(note.fadeRemaining) / Float(note.fadeRemaining + 1)
+                    note.left *= factor
+                    note.right *= factor
+                }
                 note.cursor += note.step
             }
             active[index] = note

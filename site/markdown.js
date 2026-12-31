@@ -1,6 +1,5 @@
-// Only the two HTML pages have alternate representations.
 export function pagePath(pathname, accept) {
-  if (pathname !== '/' && pathname !== '/privacy') return null
+  if (!['/', '/privacy', '/support'].includes(pathname)) return null
   let markdown = 0
   let html = 0
   for (const range of (accept || '').toLowerCase().split(',')) {
@@ -10,5 +9,5 @@ export function pagePath(pathname, accept) {
     if (type === 'text/html') html = q
   }
   if (!(markdown > html)) return pathname
-  return pathname === '/' ? '/clackety.md' : '/privacy.md'
+  return pathname === '/' ? '/clackety.md' : pathname + '.md'
 }

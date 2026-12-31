@@ -1,4 +1,4 @@
-# Clackety for macOS
+# Clackety for Mac
 
 Clackety is a menu bar app for macOS 15 or later. The app uses SwiftUI, a listen-only event tap, AVAudioFile and libvorbisfile for decoding and a Core Audio output unit. ZIP import runs the shared bundled fflate reader in JavaScriptCore. The Node build step shares the browser library's sample ranges, recordings and attribution.
 
@@ -24,18 +24,37 @@ When migrating from an ad-hoc build or changing certificates, macOS may still sh
 
 Click the monochrome Return keycap in the menu bar or reopen Clackety.app to show the same panel. Press Escape or switch apps to dismiss it. There is no Dock icon. Open the panel and press Play to preview a keyboard. The switch enables system-wide playback. Grant access in System Settings → Privacy & Security → Input Monitoring. Quit and reopen Clackety if macOS requests it. Disable the Chrome extension while testing desktop playback.
 
-The quick panel has power, keyboard selection and preview, volume, mouse clicks and sleep. Open **Settings…** for the following controls.
+The menu bar panel controls master volume, keyboard sounds and mouse clicks. Use Play beside either pack to hear a sample, even when mouse clicks are off. Choose **Pause** to pause for 5, 15 or 30 minutes or 1 hour. The menu next to the power switch shows the end time. Open it again to resume or choose another duration.
 
-- **Sound** selects an output device, adjusts levels and stereo width, and offers pitch tuning, a Return bell and peak softening. Drag the tone pad horizontally for tone and vertically for variation.
-- **Keyboard** manages keyboard selection, imports, modifier sounds and individual keys. Click a key to hear it and change its sound, volume, tone or mute state. **Reset key** restores that key to its original sound. Edits are saved separately per keyboard.
-- **Mouse** selects Razer Orochi V2, Logitech MX 620, Logitech MX Master 3, Classic click, Middle button or a Mechvibes or Thock mouse ZIP with left and right clicks. Preview a pack without changing the selection.
-- **General** controls launch at login, shortcuts and automatic muting. The app polls device and process activity flags once per second. A muted call or a silent audio stream may still trigger them. No microphone or system audio is recorded.
-- **Sleep** pauses playback for a fixed interval. Optional shortcuts use Option + Shift with comma or period for previous or next keyboard, K for 15-minute sleep or wake and M for mouse sounds. When enabled, these combinations replace their usual characters in other apps. If another app already owns a combination, Clackety reports the conflict in General.
+Open **Settings…** for more options.
+
+- **Keyboard** controls keyboard and release volume, pitch, variation and modifier sounds. Choose **Customize Keys…** and press a key, click the keyboard diagram or use **All Keys**. Return and Escape keep their usual sheet actions. **Reset key** restores the selected key. Preview changes as you go. **Done** saves them for this keyboard, and **Cancel** or Escape discards them.
+- **Mouse** lets you preview, select or import click sounds. Choosing a pack leaves the on/off switch alone.
+- **Playback** controls the output device, master volume, stereo width, peak limiting and automatic pauses. If your chosen output disconnects, Clackety waits for it to reconnect. Choose **System default** to follow macOS. Automatic pauses use activity flags, so even muted calls or silent streams may trigger them. Clackety records no audio.
+- **General** controls launch at login and optional global shortcuts. **Reset Sound Settings…** keeps your packs, key edits, output device and shortcuts. By default, Option + Shift with comma or period switches keyboards, K pauses or resumes and M toggles mouse clicks. Click a shortcut to change it or press Delete while recording to clear it. Combine Command with a second modifier to keep shortcuts like Copy and Paste available. A conflict affects only that shortcut.
+- **About** shows the app version and build number, with links to the website, support, privacy policy and sound credits.
+
+### Return sounds
+
+In **Keyboard → Extra sound on Return**, choose a recording to hear it over the normal Return key or keypad Enter. Choose **Off** for the key sound alone. **Only on Shift-Return** keeps the effect quiet when you send a chat message with Return. This setting applies across apps.
+
+The extra sound starts at 75% and goes up to 200%. Release the slider to preview the mix. A new strike gently fades the previous effect. Muting Return or setting its key volume to zero silences both sounds.
+
+### Volume
+
+The tick below each volume slider marks 100%. Release the slider near the tick to snap to 100%. Keyboard, mouse and release volumes go up to 150%. Master and individual key volumes go up to 200%.
+
+### Sound packs
+
+In **Keyboard** and **Mouse**, use the paired arrows or the dropdown to select a sound pack and hear a sample. Play repeats the sample. Pausing suppresses automatic previews. The menu bar picker and global shortcuts change packs silently.
+
+Choose **Remove…** to remove a selected imported pack. Export any keyboard you want to keep first.
+
 - **Keyboard → Import…** accepts Mechvibes v1/v2 and Thock keyboard ZIPs, portable `.clackety` files and older JSON exports. Each import creates a local keyboard. Use packs you have rights to use, with up to 6 MB of uncompressed audio and configuration. Thock imports use the first sample per phase. Supported pack audio includes WAV, MP3, FLAC and Ogg Vorbis.
 - **Keyboard → Browse Mechvibes** opens the [keyboard catalog](https://mechvibes.com/sound-packs?type=keyboard) in your browser. Choose **Download zip** and drop the ZIP onto the Keyboard pane. Mouse ZIPs go in the Mouse pane.
 - **Keyboard → Export…** saves a portable `.clackety` file up to 8.5 MB. Double-click it on Mac or use **Import pack** in the Chrome extension to open it with its key edits and recordings.
 
-Sound settings are in local user defaults. Imported layouts and any embedded audio are stored in `~/Library/Application Support/Clackety/`. Physical key codes are used for playback and held-key tracking. No typing history is saved. The app makes no network requests. Turning the switch off removes the event tap.
+Sound settings are in local user defaults. The direct download stores imported layouts and recordings in `~/Library/Application Support/Clackety/`. The Mac App Store build uses the same relative path inside its sandbox. See [support](https://clackety.dev/support#data) for both locations. Physical key codes are used for playback and held-key tracking. No typing history is saved. The app makes no network requests. Turning the switch off removes the event tap.
 
 ## Verification
 
@@ -49,7 +68,15 @@ Run `pnpm test:desktop` to build a disposable [universal app](https://developer.
 
 The input tap and note queue run on a dedicated thread. Keyboard edits swap sound data while notes already playing keep their original recordings. The output parks after a minute without sound and wakes on demand. The optional output test reports submission and first callback times separately. Both exclude physical input and speaker latency.
 
-## Prepare a release
+## Prepare a Mac App Store release
+
+Set the marketing version and a new build number in `desktop/Info.plist`. Run `pnpm archive:store` from the repository root with full Xcode selected. The script prepares the offline sound library, decoder and privacy manifest, then uses Xcode to archive both architectures. It checks signatures, sandbox entitlements, resources and dSYMs. A disposable copy runs the import, export, input and audio checks under its own sandbox identity.
+
+Open `desktop/dist/Clackety-Store-<version>-<build>.xcarchive` in Xcode Organizer. Choose **Distribute App → App Store Connect** and the team that owns `dev.clackety.mac`. Preserve the build number when uploading. Xcode applies distribution signing at this step. Keep the archive and symbols for diagnostics.
+
+After processing, select the build in App Store Connect. Verify previews before granting Input Monitoring, then test typing in another app, mouse clicks, importing a file and exporting a keyboard on a clean Mac or in TestFlight. Use [support](https://clackety.dev/support) and [privacy](https://clackety.dev/privacy#mac) for the product page. Keep the store package separate from the direct download.
+
+## Prepare a direct download
 
 Use one **Developer ID Application** signing identity for your team’s Mac apps. If this Mac already has a valid identity, skip certificate creation. If several are available, set `CLACKETY_SIGN_IDENTITY` to the desired hash from `security find-identity -v -p codesigning`.
 

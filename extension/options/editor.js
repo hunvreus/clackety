@@ -1,569 +1,365 @@
-import { splitLayout, joinLayout } from '../src/layout-store.js'
-import { updateSettings } from '../src/settings.js'
+import { bindGainSliders, canAutoplay } from '../src/preview.js'
+import { rows } from '../../assets/key-rows.js'
+import { editKeys, originalPack } from './key-sources.js'
+import { keyLabel } from '../../assets/key-label.js'
 import { checkLayout } from '../../assets/layout.js'
-import { keyLabel as keyName } from '../../assets/key-label.js'
-import { carousel } from './carousel.js'
-import { finish, order, model } from './switches.js'
 import { clackety, switches } from '../../dist/index.js'
-import { preferences, tuning as defaults } from '../src/rules.js'
+import { board, imports, readKeyboard } from '../src/layout-store.js'
+import { preferences, applyAudio } from '../src/rules.js'
+import { updateSettings } from '../src/settings.js'
+import { addKeyboard, keyboardFile, limit, storeKeyboard } from './keyboard-files.js'
 
-const $ = id => document.getElementById(id)
-const builtin = name => switches.includes(name)
-const custom = layout => !!layout.imported || Object.keys(layout.overrides).length > 0
-const limit = 8_500_000
+const template = document.getElementById('edit-panel')
+const legends = { Escape: 'esc', Tab: '⇥', CapsLock: '⇪', ShiftLeft: '⇧', ShiftRight: '⇧',
+  AltLeft: '⌥', ControlLeft: '⌃', Space: 'space' }
+const groups = {
+  Letters: /^Key/, Numbers: /^Digit/, Modifiers: /^(Shift|Alt|Control|Meta|CapsLock)/,
+  Arrows: /^Arrow/, 'All visible keys': /.*/,
+}
+const extra = ['ControlRight', 'AltRight', 'Backquote', 'Delete', 'Insert', 'Home', 'End', 'PageUp', 'PageDown',
+  ...Array.from({ length: 20 }, (_, i) => 'F' + (i + 1)),
+  ...'0123456789'.split('').map(n => 'Numpad' + n), 'NumpadEnter', 'NumpadAdd', 'NumpadSubtract',
+  'NumpadMultiply', 'NumpadDivide', 'NumpadDecimal', 'NumLock']
 
-export function createEditor({ keys, select, sound, stopPreview, applyMix }) {
-  let layout = { base: select.value, overrides: {} }
-  let version = 0
-  let pending = false
-  let unsaved = false
-  let ownChange, reloadAfterSave = false
-  let savedSamples
-  const writeControls = ['import-layout', 'export-layout', 'prev', 'next',
-    'switch', 'key-muted', 'key-volume', 'key-tone', 'upload-key', 'reset-key'].map($)
-  function busy(value) {
-    pending = value
-    $('edit-panel').setAttribute('aria-busy', String(value))
-    for (const control of writeControls) {
-      // Keep arrow-key focus when the control itself initiated this edit.
-      control.disabled = value && control !== document.activeElement
-    }
-    if (!value && reloadAfterSave) {
-      queueMicrotask(() => {
-        if (!reloadAfterSave || pending) return
-        reloadAfterSave = false
-        void start()
-      })
-    }
+export async function openEditor() {
+  if (!template.isConnected) return
+  const dialog = template.cloneNode(true)
+  const $ = id => dialog.querySelector('#' + id)
+  const settings = preferences((await chrome.storage.local.get('settings')).settings)
+  const saved = await readKeyboard(settings)
+  const initial = saved?.layout ?? { overrides: {}, base: settings.voice }
+  let layout = initial
+  bindGainSliders(dialog)
+  checkLayout(layout, id => switches.includes(id))
+  const names = new Map([...document.getElementById('voice').options].map(option => [option.value, option.text]))
+  const title = board(settings)?.name ?? names.get(settings.voice)
+  const baseName = layout.base === 'imported' ? layout.imported.name : names.get(layout.base)
+  const packs = imports(settings).filter(({ id }) => id !== settings.voice && (board(settings, id).zip || id === 'imported'))
+  $('board-name').textContent = title
+  const player = clackety({ switch: layout, autoResume: true })
+  let playback
+  function applySettings(next) {
+    playback = preferences(next)
+    applyAudio(player, { ...playback, mix: { ...playback.mix, mouse: false } })
   }
-  window.addEventListener('beforeunload', event => {
-    if (pending || unsaved) {
-      event.preventDefault()
-      event.returnValue = true
-    }
-  })
-
-  let feedback
-  function message(text, temporary = false) {
-    clearTimeout(feedback)
-    $('edit-status').classList.toggle('temporary', temporary)
-    $('edit-status').textContent = text
-    document.querySelector('.pack-help').hidden = !!text
-    if (temporary && text) feedback = setTimeout(() => message(''), 2700)
+  function syncAudio({ settings: change }) {
+    if (change) applySettings(change.newValue)
   }
-  const selected = new Set()
-  const past = [], future = []
-  const palette = $('palette')
-  const names = new Map([...select.options].map(option => [option.value, option.text]))
-  const selectionName = () => selected.size === 1 ? keyName(selected.values().next().value) : selected.size + ' keys'
-  let last
-  let stroke
-  let previewPlayer
-  let previewToken = 0
-  let importTile, shownVoice
-  const syncCarousel = carousel(palette, $('earlier'), $('later'))
-  function stopListening() {
-    previewToken++
-    const button = palette.querySelector('.listen.playing')
-    if (button) {
-      button.classList.remove('playing')
+  applySettings(settings)
+  const grid = $('keys')
+  const menu = $('groups')
+  const sound = $('key-sound')
+  const keys = new Map()
+  for (const row of rows) {
+    const line = document.createElement('div')
+    for (const [code, label, width = 1] of row) {
+      const button = document.createElement('button')
+      button.className = 'key'
+      button.dataset.code = code
+      button.textContent = legends[code] ?? label
+      button.title = keyLabel(code)
       button.setAttribute('aria-label', button.title)
+      button.style.flex = width
+      keys.set(code, button)
+      line.append(button)
     }
-  }
-  function pausePreviews() {
-    stopListening()
-    previewPlayer?.suspend()
-  }
-  let tuning
-  function syncMix(settings) {
-    tuning = { ...settings, mix: { ...defaults, ...settings.mix } }
-    $('volume').value = Math.round(settings.volume * 100)
-    $('stereo').checked = settings.stereo
-    applyMix(tuning)
-  }
-  async function listen(voice) {
-    const playing = palette.querySelector('[data-voice="' + voice + '"] .listen')
-    const stopping = playing?.classList.contains('playing')
-    stopListening()
-    if (stopping) return
-    const token = previewToken
-    playing?.classList.add('playing')
-    playing?.setAttribute('aria-label', 'Stop preview of ' + names.get(voice))
-    stopPreview()
-    const pack = voice === 'imported' ? { base: voice, imported: layout.imported, overrides: {} } : voice
-    previewPlayer ??= clackety({ switch: pack, autoResume: true })
-    previewPlayer.resume()
-    previewPlayer.setVolume($('volume').valueAsNumber / 100)
-    if (tuning) previewPlayer.setMix(tuning.mix ?? {})
-    previewPlayer.setStereo($('stereo').checked ? tuning?.width ?? 0.6 : 0)
-    try {
-      await previewPlayer.setSwitch(pack)
-      for (const code of ['KeyA', 'KeyS', 'Space']) {
-        if (token !== previewToken) return
-        await previewPlayer.play(code)
-        await new Promise(resolve => setTimeout(resolve, 86))
-        if (token !== previewToken) return
-        await previewPlayer.play(code, 'up')
-        await new Promise(resolve => setTimeout(resolve, 56))
-      }
-    } catch { if (token === previewToken) message('Could not preview this switch.') }
-    finally { if (token === previewToken) stopListening() }
+    grid.append(line)
   }
 
-  function tile(id) {
-    const card = $('tile').content.firstElementChild.cloneNode(true)
-    const name = names.get(id)
-    const [stem, shell] = finish(id)
-    card.dataset.voice = id
-    card.style.setProperty('--stem', stem)
-    card.style.setProperty('--shell', shell)
-    card.querySelector('.model').innerHTML = model
-    const split = id === 'imported' ? ['Imported', name] :
-      name.match(/^(Cherry MX|Gateron|Everglide|Kailh|Topre|Drop|Durock|Alps|NovelKeys|NuPhy|LEOBOG|IBM) (.+)$/)?.slice(1) ?? ['Clackety', name.split(' · ')[0]]
-    card.querySelector('small').textContent = id === 'type-joy' ? 'WebDevCody' : id === 'topre' ? 'Keyboard' : split[0]
-    card.querySelector('b').textContent = split[1]
-    const pick = card.querySelector('.switch-pick')
-    pick.setAttribute('aria-label', name)
-    pick.title = name
-    pick.onclick = () => {
-      if (pending) return
-      if (selected.size) update({ voice: id === layout.base ? undefined : id, audio: undefined, muted: false })
-      else if (id === layout.base) void listen(id)
-      else void change({ ...layout, base: id, name: undefined }, { preview: 'KeyA' })
-    }
-    const play = card.querySelector('.listen')
-    play.setAttribute('aria-label', 'Preview ' + name)
-    play.title = 'Preview ' + name
-    play.onclick = () => void listen(id)
-    if (id === 'imported') {
-      const remove = document.createElement('button')
-      remove.className = 'remove-pack'
-      remove.setAttribute('aria-label', 'Remove imported keyboard')
-      remove.title = 'Remove imported keyboard'
-      remove.textContent = '×'
-      remove.onclick = removeImported
-      card.append(remove)
-    }
-    return card
+  function choices(name, options) {
+    if (!options.length) return
+    const group = document.createElement('optgroup')
+    group.label = name
+    for (const [label, value] of options) group.append(new Option(label, value))
+    menu.append(group)
   }
-  function renderKeys() {
-    for (const [code, button] of keys) {
-      const edit = layout.overrides[code]
-      const voice = edit?.voice
-      const tint = voice ? finish(voice)[0] : edit?.audio ? '#73a56d' : ''
-      button.style.setProperty('--tint', tint)
-      button.classList.toggle('tinted', !!tint)
-      button.classList.toggle('silent', !!edit?.muted)
-      button.classList.toggle('modified', !!edit)
-      button.classList.toggle('editing', selected.has(code))
-      button.title = keyName(code) + ' · ' + (edit?.muted ? 'Muted' : edit?.audio ? 'Uploaded clip' : names.get(voice ?? layout.base))
-      button.setAttribute('aria-pressed', String(selected.has(code)))
-    }
+
+  const past = [], future = []
+  let listedKeys
+  const status = $('edit-status')
+  const gain = $('key-volume'), tone = $('key-tone'), mute = $('key-muted')
+  let selected = new Set([Object.keys(layout.overrides).sort()[0] ?? 'Space'])
+  let busy = false, saving = false, generation = 0
+  const first = () => selected.values().next().value
+
+  function level(input, output, mixed, suffix) {
+    const n = input.valueAsNumber
+    input.style.setProperty('--level', (n - input.min) / (input.max - input.min) * 100 + '%')
+    const label = mixed ? 'Mixed' : n + suffix
+    input.setAttribute('aria-valuetext', label)
+    $(output).textContent = label
   }
   function render() {
-    if (importTile !== layout.imported) {
-      select.querySelector('[value="imported"]')?.remove()
-      palette.querySelector('[data-voice="imported"]')?.remove()
-      importTile = layout.imported
-      if (importTile) {
-        names.set('imported', importTile.name)
-        select.add(new Option(importTile.name, 'imported'))
-        palette.prepend(tile('imported'))
-        palette.scrollLeft = 0
-      }
-    }
-    select.value = layout.base
-    renderKeys()
-    if (!palette.querySelector('.tile:not([data-voice=imported])')) {
-      for (const id of order) if (names.has(id)) palette.append(tile(id))
-    }
-    syncCarousel()
-    $('reset-keys').disabled = !Object.keys(layout.overrides).length
-    $('undo').disabled = !past.length
-    $('redo').disabled = !future.length
-    $('selection').hidden = !selected.size
-    $('clear-selection').hidden = !selected.size
-    document.querySelector('[data-group="row"]').hidden = !selected.size || !last || !selected.has(last)
-    $('selection-label').textContent = selected.size ? selectionName() : 'Switches'
-    $('reset-key').hidden = ![...selected].some(code => layout.overrides[code])
-    const assigned = new Set([...selected].map(code => {
-      const edit = layout.overrides[code]
-      return edit?.audio ? 'Uploaded clip' : edit?.voice ?? layout.base
-    }))
-    const voice = selected.size ? (assigned.size === 1 ? [...assigned][0] : null) : layout.base
-    for (const card of palette.children) {
-      const id = card.dataset.voice
-      card.querySelector('.switch-pick').setAttribute('aria-pressed', String(id === voice))
-      card.classList.toggle('base', selected.size > 0 && layout.base === id && id !== 'imported')
-    }
-    if (shownVoice !== voice) {
-      shownVoice = voice
-      // Move this strip only. scrollIntoView would move the keyboard too.
-      const card = palette.querySelector('[aria-pressed="true"]')?.closest('.tile')
-      if (card) {
-        const bounds = palette.getBoundingClientRect(), item = card.getBoundingClientRect()
-        if (item.left < bounds.left || item.right > bounds.right) {
-          const left = palette.scrollLeft + item.left - bounds.left - (bounds.width - item.width) / 2
-          palette.scrollTo({ left, behavior: document.body.classList.contains('ready') ? 'auto' : 'instant' })
-        }
-      }
-    }
-    if (!selected.size) { showSettings(false); $('assignment').textContent = ''; return }
-    $('assignment').textContent = voice ? names.get(voice) ?? voice : 'Mixed switches'
-    const reset = $('reset-key')
-    reset.title = selected.size === 1 ? 'Reset key' : 'Reset selected keys'
-    reset.setAttribute('aria-label', reset.title)
-    const edits = [...selected].map(code => layout.overrides[code] ?? {})
+    const overrides = layout.overrides
+    const edits = [...selected].map(key => overrides[key] ?? {})
     const edit = edits[0]
-    $('key-volume').value = Math.round((edit.volume ?? 1) * 100)
-    $('key-tone').value = edit.tone ?? 0
-    const mute = $('key-muted')
-    const muted = edits.every(e => e.muted)
-    const mixed = !muted && edits.some(e => e.muted)
-    mute.setAttribute('aria-pressed', mixed ? 'mixed' : String(muted))
-    mute.querySelector('span').textContent = muted ? 'Muted' : 'Mute'
-    mute.title = (muted ? 'Unmute ' : 'Mute ') + (selected.size === 1 ? selectionName() : 'selected keys')
-    $('upload-key').hidden = selected.size !== 1
-    $('upload-key').querySelector('span').textContent = edit.audio ? 'Replace audio' : 'Add audio'
-    levels(edits.some(e => (e.volume ?? 1) !== (edit.volume ?? 1)), edits.some(e => (e.tone ?? 0) !== (edit.tone ?? 0)))
-  }
-  function levels(mixedVolume, mixedTone) {
-    $('gain-value').textContent = mixedVolume ? 'Mixed' : $('key-volume').value + '%'
-    const tone = $('key-tone').valueAsNumber
-    $('tone-value').textContent = mixedTone ? 'Mixed' : (tone > 0 ? '+' : '') + tone + (Math.abs(tone) === 1 ? ' semitone' : ' semitones')
-    $('key-tone').setAttribute('aria-valuetext', $('tone-value').textContent)
-    $('key-volume').setAttribute('aria-valuetext', $('gain-value').textContent)
-    for (const range of [$('key-tone'), $('key-volume')]) {
-      range.style.setProperty('--level', (range.valueAsNumber - Number(range.min)) / (range.max - range.min) * 100 + '%')
+    const single = selected.size === 1
+    const name = single ? keyLabel(first()) : selected.size + ' keys'
+    for (const [code, button] of keys) {
+      button.classList.toggle('changed', !!overrides[code])
+      button.setAttribute('aria-pressed', String(selected.has(code)))
+      button.tabIndex = code === (keys.has(first()) ? first() : 'Space') ? 0 : -1
     }
+    const changed = Object.keys(overrides)
+    const signature = changed.join(',')
+    if (signature !== listedKeys) {
+      listedKeys = signature
+      menu.replaceChildren(new Option('All Keys', ''))
+      menu.options[0].hidden = true
+      if (changed.length) choices('Changed keys', [['All changed keys', 'changed'], ...changed.map(key => [keyLabel(key), key])])
+      choices('Select group', Object.keys(groups).map(name => [name, name]))
+      choices('Other keys', extra.map(key => [keyLabel(key), key]))
+    }
+    if (document.activeElement !== menu) menu.value = ''
+    $('selection-label').textContent = name
+    $('play-key').title = 'Preview ' + keyLabel(first())
+    $('play-key').setAttribute('aria-label', $('play-key').title)
+    mute.setAttribute('aria-label', 'Mute ' + name)
+    $('play-key').disabled = !!edit.muted || edit.volume === 0
+    $('reset-key').hidden = ![...selected].some(key => overrides[key])
+    $('reset-key').textContent = single ? 'Reset Key' : 'Reset Keys'
+    $('undo').hidden = !past.length
+    $('redo').hidden = !future.length
+    mute.checked = edits.every(item => item.muted)
+    mute.indeterminate = !mute.checked && edits.some(item => item.muted)
+    gain.disabled = tone.disabled = sound.disabled = mute.checked
+    const voice = code => {
+      const item = overrides[code]
+      if (item?.audio) return 'clip'
+      const name = layout.keySources?.names[code]
+      if (name || (item?.voice === 'imported' && layout.base !== 'imported')) {
+        const pack = packs.find(pack => pack.name === (name ?? layout.imported.name))
+        return pack ? 'pack:' + pack.id : 'embedded:' + (name ?? layout.imported.name)
+      }
+      return item?.voice === layout.base ? '' : item?.voice ?? ''
+    }
+    const value = voice(first())
+    const mixed = [...selected].some(code => voice(code) !== value)
+    sound.replaceChildren(new Option('Default (' + baseName + ')', ''))
+    if (mixed) sound.add(new Option('Mixed', 'mixed'))
+    else if (edit.audio) sound.add(new Option('Custom audio', 'clip'))
+    else if (value.startsWith('embedded:')) sound.add(new Option(value.slice(9), value))
+    for (const id of switches) if (id !== layout.base) sound.add(new Option(names.get(id), id))
+    for (const { id, name } of packs) sound.add(new Option(name, 'pack:' + id))
+    if (single) sound.add(new Option(edit.audio ? 'Replace audio…' : 'Add audio…', 'upload'))
+    sound.value = mixed ? 'mixed' : value
+    gain.value = Math.round((edit.volume ?? 1) * 100)
+    tone.value = edit.tone ?? 0
+    level(gain, 'gain-value', edits.some(e => (e.volume ?? 1) !== (edit.volume ?? 1)), '%')
+    level(tone, 'tone-value', edits.some(e => (e.tone ?? 0) !== (edit.tone ?? 0)), Math.abs(tone.value) === 1 ? ' semitone' : ' semitones')
   }
-  async function save(snapshot) {
-    const data = splitLayout(snapshot, savedSamples)
-    await updateSettings(settings => {
-      if (reloadAfterSave) return false
-      const packId = data.samples?.id ?? null
-      const changed = packId !== (settings.packId ?? null)
-      settings.voice = snapshot.base
-      settings.custom = custom(snapshot) ? crypto.randomUUID() : null
-      settings.importName = snapshot.imported?.name ?? null
-      settings.packId = packId
-      ownChange = { voice: settings.voice, custom: settings.custom }
-      const fields = { layout: settings.custom ? data.layout : null }
-      if (changed) fields.samples = data.samples
-      return fields
-    })
-    // The popup or another editor won the settings lock while we were loading.
-    if (reloadAfterSave) return false
-    savedSamples = data.samples
-    return true
-  }
-  function selection(snapshot) {
-    return custom(snapshot) ? snapshot : snapshot.base
-  }
-  async function change(next, { preview = false, persist = true, history = persist } = {}) {
-    const token = ++version
-    busy(true)
-    stopListening()
-    stopPreview()
-    const progress = setTimeout(() => message('Loading…', true), 250)
+
+  async function preview() {
+    const code = first(), token = ++generation
+    if ($('play-key').disabled) return
     try {
-      // Selection and level edits only reuse previously validated audio.
-      if (next.imported !== layout.imported || !persist ||
-          Object.entries(next.overrides).some(([key, edit]) => edit.audio && edit.audio !== layout.overrides[key]?.audio)) {
-        if (keyboardFile(next).size > limit) throw Error('Keyboard too large. Keep the saved layout under 8.5 MB.')
-        checkLayout(next, builtin)
-      }
-      await sound.setSwitch(selection(next))
-      if (token !== version) return false
-      if (history) {
-        past.push(layout)
-        if (past.length > 30) past.shift()
-        // Keep at most one older pack when replacing multi-megabyte audio.
-        if (next.imported !== layout.imported) past.splice(0, past.length - 1)
-        future.length = 0
-      }
+      await player.play(code, 'down', Infinity, { shiftKey: true })
+      await new Promise(resolve => setTimeout(resolve, 85))
+      if (token === generation) await player.play(code, 'up')
+    } catch { if (dialog.open) status.textContent = 'Could not preview this key.' }
+  }
+  function choose(codes, audition = true) {
+    if (busy || !codes.size) return
+    selected = codes
+    render()
+    if (audition && canAutoplay(playback)) void preview()
+  }
+  function lock(value) {
+    busy = value
+    dialog.setAttribute('aria-busy', String(value))
+    $('done').disabled = $('save-copy').disabled = value
+  }
+  // Keep the focused control in the tab order while a recording decodes.
+  for (const type of ['keydown', 'pointerdown', 'click']) {
+    dialog.addEventListener(type, event => {
+      if (!busy || event.target === $('cancel') || ['Escape', 'Tab'].includes(event.key)) return
+      event.preventDefault()
+      event.stopPropagation()
+    }, true)
+  }
+  // History contains immutable drafts. Only Done writes to extension storage.
+  async function change(next, from, to = past) {
+    if (busy || !dialog.open) return
+    lock(true)
+    status.textContent = ''
+    try {
+      if (Object.keys(next.overrides).length > 256) throw Error('Choose at most 256 keys.')
+      await player.setSwitch(next)
+      if (!dialog.open) return
+      to.push({ layout, selected })
+      if (to.length > 30) to.shift()
+      if (from) selected = from.pop().selected
+      else future.length = 0
       layout = next
       render()
-      if (preview) {
-        void sound.play(preview).catch(() => message('Could not preview this key.'))
-        setTimeout(() => {
-          if (token === version) void sound.play(preview, 'up').catch(() => {})
-        }, 105)
-      }
-      if (persist) {
-        try {
-          if (!await save(next)) return false
-          unsaved = false
-        } catch {
-          ownChange = undefined
-          unsaved = !!custom(next)
-          if (unsaved) message('Not saved. Export your keyboard to keep it.')
-          else message('Could not save this keyboard in Chrome.')
-          // The audible draft did change. History must follow that draft.
-          return true
-        }
-      }
-      if (token === version) message(persist ? 'Saved in Chrome' : '', true)
-      return true
+      if (canAutoplay(playback)) void preview()
     } catch (error) {
-      if (token !== version) return false
-      // A bad clip can arrive before the initial preload has finished, when
-      // the audio engine has no successfully decoded pack to fall back to.
-      await sound.setSwitch(selection(layout)).catch(() => {})
-      if (token !== version) return false
+      if (!dialog.open) return
+      await player.setSwitch(layout).catch(() => {})
       render()
-      message('Could not load this keyboard. ' + error.message)
-      return false
-    } finally {
-      clearTimeout(progress)
-      if (token === version) busy(false)
-    }
+      status.textContent = 'Could not apply this sound. ' + error.message
+    } finally { lock(false) }
   }
-  function update(patch, codes = [...selected]) {
-    if (!codes.length) return
-    if (pending) return render()
-    const overrides = { ...layout.overrides }
-    for (const code of codes) {
-      if (patch) {
-        const edit = { ...overrides[code], ...patch }
-        if (edit.volume === 1) delete edit.volume
-        if (!edit.tone) delete edit.tone
-        if (!edit.muted) delete edit.muted
-        if (!edit.voice) delete edit.voice
-        if (!edit.audio) delete edit.audio
-        if (Object.keys(edit).length) { overrides[code] = edit; continue }
-      }
-      delete overrides[code]
-    }
-    return change({ ...layout, overrides }, { preview: codes[0] })
+  function update(patch, source) {
+    return change(editKeys(layout, selected, patch, source))
   }
-  async function travel(from, to) {
-    if (pending || !from.length) return
-    const previous = layout
-    if (await change(from.at(-1), { history: false })) {
-      from.pop()
-      to.push(previous)
-      render()
-    }
+  async function upload(file) {
+    if (!file || busy || selected.size !== 1) return
+    lock(true)
+    try {
+      if (!file.size || file.size > 1_000_000) throw Error('Choose an audio clip under 1 MB.')
+      const { encode } = await import('../../assets/import-pack.js')
+      const audio = encode(new Uint8Array(await file.arrayBuffer()))
+      if (!dialog.open) return
+      lock(false)
+      await update({ audio, voice: undefined, muted: false })
+    } catch (error) { status.textContent = error.message }
+    finally { lock(false) }
   }
-  $('undo').onclick = () => travel(past, future)
-  $('redo').onclick = () => travel(future, past)
-  function showSettings(show) {
-    $('inspector').hidden = !show
-    $('tune').setAttribute('aria-expanded', String(show))
+  $('clip-file').onchange = event => {
+    void upload(event.target.files[0])
+    event.target.value = ''
   }
-  $('tune').onclick = () => showSettings($('inspector').hidden)
-  function clearSelection() {
-    selected.clear()
-    render()
+  sound.onchange = async () => {
+    const voice = sound.value
+    if (voice === 'upload') { render(); $('clip-file').click() }
+    else if (voice.startsWith('pack:')) {
+      lock(true)
+      try {
+        const pack = await readKeyboard({ ...settings, voice: voice.slice(5) })
+        if (!pack?.layout.imported) throw Error('This keyboard is no longer available.')
+        lock(false)
+        const source = originalPack(pack.layout)
+        await update({ voice: 'imported', audio: undefined }, { ...source, name: board(settings, voice.slice(5)).name })
+      } catch (error) { render(); status.textContent = error.message }
+      finally { lock(false) }
+    } else if (voice !== 'mixed' && voice !== 'clip' && !voice.startsWith('embedded:')) void update({ voice, audio: undefined })
   }
-  $('clear-selection').onclick = clearSelection
-  $('groups').onclick = e => {
-    const group = e.target.dataset.group
-    if (!group || pending) return
-    selected.clear()
-    const tests = {
-      all: () => true, letters: code => code.startsWith('Key'), digits: code => code.startsWith('Digit'),
-      mods: code => /^(Shift|Alt|Control|Meta|CapsLock)/.test(code),
-      arrows: code => code.startsWith('Arrow'),
-      row: code => keys.get(code).parentElement === keys.get(last).parentElement,
-    }
-    for (const code of keys.keys()) if (tests[group](code)) selected.add(code)
-    render()
-  }
-  function begin(code, event) {
-    stopListening()
-    if (pending || stroke) return
-    const extend = event.shiftKey || event.ctrlKey || event.metaKey
-    if (!extend) {
-      for (const key of selected) keys.get(key).classList.remove('editing')
-      selected.clear()
-    }
-    stroke = { id: event.pointerId, remove: selected.has(code), x: event.clientX, y: event.clientY }
-    touch(code)
-  }
-  function touch(code) {
-    if (!code) return
-    last = code
-    if (stroke.remove) selected.delete(code)
-    else selected.add(code)
-    // Only the crossed key changes while dragging. Avoid a full keyboard
-    // render and forced reflow at every interpolation step.
-    keys.get(code).classList.toggle('editing', !stroke.remove)
-  }
-  for (const [code, button] of keys) button.dataset.code = code
-  $('keys').addEventListener('pointermove', e => {
-    if (!stroke || e.pointerId !== stroke.id) return
-    const dx = e.clientX - stroke.x, dy = e.clientY - stroke.y
-    const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 10))
-    const crossed = new Set()
-    for (let i = 1; i <= steps; i++) {
-      const el = document.elementFromPoint(stroke.x + dx * i / steps, stroke.y + dy * i / steps)
-      const code = el?.closest('.key')?.dataset.code
-      if (code && last !== code) crossed.add(code)
-    }
-    // Read hit targets as a batch before changing the key styles.
-    for (const code of crossed) touch(code)
-    stroke.x = e.clientX
-    stroke.y = e.clientY
-  })
-  function cancelStroke() {
-    if (!stroke) return
-    stroke = null
-    clearSelection()
-  }
-  function end(event) {
-    if (!stroke || stroke.id !== event.pointerId) return
-    if (event.type === 'pointercancel' || event.type === 'lostpointercapture') return cancelStroke()
-    stroke = null
-    render()
-  }
-  document.addEventListener('keydown', e => {
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
-      e.preventDefault()
-      if (e.shiftKey) void travel(future, past)
-      else void travel(past, future)
-    }
-    if (e.key === 'Escape' && !e.defaultPrevented) {
-      if (!$('inspector').hidden) {
-        showSettings(false)
-        $('tune').focus({ preventScroll: true })
-      } else if (selected.size) {
-        stroke = null
-        if ($('selection').contains(document.activeElement)) keys.get(last)?.focus({ preventScroll: true })
-        clearSelection()
-      }
-    }
-  })
-  $('import-layout').onclick = () => $('pack-file').click()
+  gain.oninput = () => level(gain, 'gain-value', false, '%')
+  tone.oninput = () => level(tone, 'tone-value', false, Math.abs(tone.value) === 1 ? ' semitone' : ' semitones')
+  gain.onchange = () => update({ volume: gain.valueAsNumber / 100 })
+  tone.onchange = () => update({ tone: tone.valueAsNumber })
+  mute.onchange = () => update({ muted: mute.checked })
   $('reset-key').onclick = () => update(null)
-  $('reset-keys').onclick = () => {
-    if (!pending && confirm('Reset all individual keys to the base keyboard?')) void change({ ...layout, overrides: {} })
+  $('play-key').onclick = preview
+  $('undo').onclick = () => change(past.at(-1).layout, past, future)
+  $('redo').onclick = () => change(future.at(-1).layout, future, past)
+  menu.onblur = () => { menu.value = '' }
+  menu.onchange = () => {
+    if (!menu.value) return
+    if (menu.value === 'changed') return choose(new Set(Object.keys(layout.overrides)))
+    const group = groups[menu.value]
+    choose(new Set(group ? [...keys.keys()].filter(key => group.test(key)) : [menu.value]))
   }
-  $('key-muted').onclick = () => update({ muted: $('key-muted').getAttribute('aria-pressed') !== 'true' })
-  $('key-volume').oninput = () => levels(false, $('tone-value').textContent === 'Mixed')
-  $('key-tone').oninput = () => levels($('gain-value').textContent === 'Mixed', false)
-  $('key-volume').onchange = e => update({ volume: e.target.valueAsNumber / 100 })
-  $('key-tone').onchange = e => update({ tone: e.target.valueAsNumber })
-  $('upload-key').onclick = () => $('clip-file').click()
-  async function importFile(file, clip = false) {
-    if (!file || pending) return
-    const code = [...selected][0]
-    if (clip && selected.size !== 1) return message('Select one key or drop the audio directly on a key.')
-    if (!file.size) return message('This file is empty. Choose another file.')
-    busy(true)
-    try {
-      if (!clip && /\.(?:json|clackety)$/i.test(file.name)) {
-        if (file.size > limit) throw Error('Choose a Clackety keyboard under 8.5 MB.')
-        const next = JSON.parse(await file.text())
-        checkLayout(next, builtin)
-        if (custom(layout) && !confirm('Replace your current keyboard and key edits with this file?')) return
-        return await change(next)
-      }
-      if (clip) {
-        if (file.size > 1_000_000) throw Error('Choose a clip under 1 MB.')
-        const available = limit - keyboardFile(layout).size + (layout.overrides[code]?.audio?.length ?? 0)
-        if (4 * Math.ceil(file.size / 3) > available) throw Error('This clip would exceed the 8.5 MB keyboard limit. Use a smaller clip.')
-      } else if (file.size > 8_000_000) throw Error('Choose a ZIP under 8 MB with up to 6 MB of uncompressed audio.')
-      message('Reading ' + file.name + '…')
-      const { readPack, encode } = await import('../../assets/import-pack.js')
-      const bytes = new Uint8Array(await file.arrayBuffer())
-      if (clip) {
-        busy(false)
-        return await update({ audio: encode(bytes), voice: undefined, muted: false }, [code])
-      }
-      const imported = readPack(bytes)
-      if (layout.imported && !confirm('Replace ' + layout.imported.name + ' and its key assignments?')) return message('Import cancelled.')
-      const overrides = withoutImportedKeys()
-      if (await change({ imported, overrides, base: 'imported' }) && !unsaved) {
-        message(imported.name + ' is now your keyboard in Chrome.', true)
-      }
-    } catch (error) {
-      message('Import failed. ' + error.message)
-    } finally { busy(false) }
+
+  let drag
+  grid.onpointerdown = event => {
+    const code = event.target.dataset.code
+    if (!code || event.button !== 0) return
+    event.preventDefault()
+    dialog.focus({ preventScroll: true })
+    const codes = event.shiftKey || event.metaKey || event.ctrlKey ? new Set(selected) : new Set()
+    drag = { pointer: event.pointerId, remove: codes.has(code) }
+    if (drag.remove) codes.delete(code)
+    else codes.add(code)
+    grid.setPointerCapture(event.pointerId)
+    choose(codes)
   }
-  for (const id of ['pack-file', 'clip-file']) $(id).onchange = e => {
-    void importFile(e.target.files[0], id === 'clip-file')
-    e.target.value = ''
+  grid.onpointermove = event => {
+    if (drag?.pointer !== event.pointerId) return
+    const code = document.elementFromPoint(event.clientX, event.clientY)?.dataset.code
+    if (!keys.has(code) || selected.has(code) !== drag.remove) return
+    const codes = new Set(selected)
+    if (drag.remove) codes.delete(code)
+    else codes.add(code)
+    choose(codes, false)
   }
-  document.addEventListener('dragover', e => { if (e.dataTransfer.types.includes('Files')) e.preventDefault() })
-  document.addEventListener('drop', e => {
-    if (!e.dataTransfer.files.length) return
-    e.preventDefault()
-    if (pending) return
-    if (e.dataTransfer.files.length !== 1) return message('Drop one file at a time.')
-    const file = e.dataTransfer.files[0]
-    const clip = file.type.startsWith('audio/') || /\.(?:wav|flac|mp3|ogg|m4a|aac|aiff?)$/i.test(file.name)
-    const code = e.target.closest('.key')?.dataset.code
-    if (clip && keys.has(code)) {
-      selected.clear()
-      selected.add(code)
-      last = code
-      render()
+  grid.onlostpointercapture = () => { drag = null }
+  grid.onclick = event => {
+    if (!event.detail && event.target.dataset.code) choose(new Set([event.target.dataset.code]))
+  }
+  grid.ondragover = event => event.preventDefault()
+  grid.ondrop = event => {
+    event.preventDefault()
+    if (!busy && event.target.dataset.code) {
+      choose(new Set([event.target.dataset.code]), false)
+      void upload(event.dataTransfer.files[0])
     }
-    void importFile(file, clip)
-  })
-  function withoutImportedKeys() {
-    return Object.fromEntries(Object.entries(layout.overrides).filter(([, edit]) => edit.voice !== 'imported'))
   }
-  function removeImported() {
-    if (pending || !confirm('Remove this imported keyboard and restore keys that use it?')) return
-    const overrides = withoutImportedKeys()
-    void change({ base: builtin(layout.base) ? layout.base : 'novelkeys-cream', overrides })
+  dialog.onkeydown = event => {
+    if (event.isComposing || busy) return
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') {
+      event.preventDefault()
+      const button = $(event.shiftKey ? 'redo' : 'undo')
+      if (!button.hidden) button.click()
+      return
+    }
+    if (event.metaKey || event.ctrlKey || event.altKey || event.target.tagName === 'SELECT') return
+    if (event.key === 'Enter' && event.target.tagName !== 'BUTTON') {
+      event.preventDefault()
+      $('done').click()
+    } else if (event.target !== dialog && !event.target.dataset.code) {
+      return
+    } else if (event.target.dataset.code && event.key.startsWith('Arrow')) {
+      event.preventDefault()
+      const current = event.target
+      const row = current.parentElement
+      const horizontal = event.key === 'ArrowLeft' ? current.previousElementSibling : current.nextElementSibling
+      const adjacent = event.key === 'ArrowUp' ? row.previousElementSibling : row.nextElementSibling
+      const index = [...row.children].indexOf(current)
+      const target = ['ArrowUp','ArrowDown'].includes(event.key) ? adjacent?.children[Math.min(index, adjacent.children.length - 1)] : horizontal
+      if (target) {
+        const codes = event.shiftKey ? new Set(selected) : new Set()
+        codes.add(target.dataset.code)
+        choose(codes)
+        target.focus()
+      }
+    } else if (!event.repeat && (keys.has(event.code) || extra.includes(event.code)) &&
+      !/^(Escape|Tab|Enter|NumpadEnter|Arrow|Shift|Control|Meta|Alt)/.test(event.code) &&
+      !(event.code === 'Space' && event.target !== dialog)) {
+      event.preventDefault()
+      choose(new Set([event.code]))
+    }
   }
-  function keyboardFile(snapshot) {
-    const name = snapshot.name || (snapshot.base === 'imported' ? snapshot.imported?.name : names.get(snapshot.base))
-    return new Blob([JSON.stringify({ ...snapshot, name })], { type: 'application/octet-stream' })
+  function discard() {
+    return !saving && (layout === initial || confirm('Discard your unsaved key changes?'))
   }
-  function download() {
-    const file = keyboardFile(layout)
-    if (file.size > limit) return message('Reduce the keyboard to 8.5 MB before exporting.')
-    const link = document.createElement('a')
-    const name = layout.name || names.get(layout.base) || layout.base
-    link.download = 'Clackety - ' + name.replace(/[^a-zA-Z0-9 ._-]/g, '_') + '.clackety'
-    link.href = URL.createObjectURL(file)
-    link.click()
-    unsaved = false
-    message('Open this file in Clackety for Mac or import it here.', true)
-    setTimeout(() => URL.revokeObjectURL(link.href), 30000)
+  $('cancel').onclick = () => { if (discard()) dialog.close() }
+  dialog.oncancel = event => { if (!discard()) event.preventDefault() }
+  function beforeUnload(event) {
+    if (layout !== initial) { event.preventDefault(); event.returnValue = true }
   }
-  $('export-layout').onclick = () => download()
-  async function start() {
-    past.length = future.length = 0
-    render()
-    const token = version
-    busy(true)
+  async function save(copy) {
+    if (busy) return
+    if (layout === initial) return dialog.close()
+    saving = true
+    lock(true)
+    $('cancel').disabled = true
     try {
-      const stored = await chrome.storage.local.get(['settings', 'layout', 'samples'])
-      const settings = preferences(stored.settings)
-      syncMix(settings)
-      savedSamples = stored.samples
-      const saved = settings.custom && joinLayout(stored.layout, savedSamples)
-      const initial = { overrides: {}, ...saved, base: settings.voice }
-      if (!builtin(initial.base) && initial.base !== 'imported') initial.base = 'novelkeys-cream'
-      await change(initial, { persist: false })
-    } catch { message('Could not restore your keyboard. Import a saved copy to recover it.') }
-    finally { if (token === version) busy(false) }
+      checkLayout(layout, id => switches.includes(id))
+      if (keyboardFile(layout, title).size > limit) throw Error('Keep the keyboard under 8.5 MB.')
+      await updateSettings(current => {
+        if (copy) return addKeyboard(current, { ...layout, name: title.slice(0, 70) + ' copy' })
+        if (board(current, settings.voice)?.revision !== saved?.revision) $('save-copy').hidden = false
+        return storeKeyboard(current, settings, layout, saved?.samples)
+      })
+      dialog.close()
+    } catch (error) { status.textContent = error.message }
+    finally { saving = false; lock(false); $('cancel').disabled = false }
   }
-  // A popup switch change or another editor's save invalidates this draft.
-  chrome.storage.local.onChanged.addListener(({ settings }) => {
-    if (!settings) return
-    const { oldValue, newValue } = settings
-    syncMix(preferences(newValue))
-    if (oldValue?.custom === newValue?.custom && oldValue?.voice === newValue?.voice) return
-    const own = ownChange && ownChange.voice === newValue?.voice && ownChange.custom === newValue?.custom
-    ownChange = undefined
-    if (own) return
-    if (pending) reloadAfterSave = true
-    else void start()
-  })
-  return {
-    start,
-    get busy() { return pending },
-    begin, end, cancelStroke, stopListening, pausePreviews,
-    switchBase(base) {
-      if (pending) { select.value = layout.base; return false }
-      return change({ ...layout, base, name: undefined })
-    },
+  $('done').onclick = () => save(false)
+  $('save-copy').onclick = () => save(true)
+  dialog.onclose = () => {
+    generation++
+    chrome.storage.local.onChanged.removeListener(syncAudio)
+    window.removeEventListener('beforeunload', beforeUnload)
+    void player.destroy()
+    dialog.replaceWith(template)
   }
+  render()
+  template.replaceWith(dialog)
+  chrome.storage.local.onChanged.addListener(syncAudio)
+  window.addEventListener('beforeunload', beforeUnload)
+  dialog.showModal()
+  dialog.focus()
 }

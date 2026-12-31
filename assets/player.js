@@ -1,13 +1,12 @@
+import { rows } from './key-rows.js'
 import { keyLabel } from './key-label.js'
 import mark from './mark.svg?raw'
 import { playSequence } from './sample.js'
 import { clackety } from '../dist/index.js'
-import { bindTheme } from './theme.js'
 
 const $ = selector => document.querySelector(selector)
 
-export function mountKeyboard({ loadMix, saveMix, onSwitch, createEditor }) {
-  bindTheme()
+export function mountKeyboard({ loadMix, saveMix, onSwitch }) {
   const select = $('#switch')
   const preview = $('#preview')
   const status = $('.controls output')
@@ -38,12 +37,8 @@ export function mountKeyboard({ loadMix, saveMix, onSwitch, createEditor }) {
 
   loadMix?.(volume, stereo)
   const sound = clackety({ switch: current, autoResume: true })
-  let width = 0.6
-  function applyMix(settings) {
-    if (settings?.voice) {
-      width = settings.width ?? 0.6
-      sound.setMix(settings.mix ?? {})
-    }
+  const width = 0.6
+  function applyMix() {
     percent.textContent = volume.value + '%'
     volume.style.setProperty('--level', volume.valueAsNumber / Number(volume.max) * 100 + '%')
     volume.setAttribute('aria-valuetext', percent.textContent)
@@ -87,58 +82,13 @@ export function mountKeyboard({ loadMix, saveMix, onSwitch, createEditor }) {
   let generation = 0
   let active = current
 
-  const letters = (row) => [...row].map((letter) => ['Key' + letter, letter])
-  const rows = [
-    [
-      ['Escape', 'esc'],
-      ...[...'1234567890'].map((n) => ['Digit' + n, n]),
-      ['Minus', '−'],
-      ['Equal', '='],
-      ['Backspace', '⌫', 2],
-    ],
-    [
-      ['Tab', 'tab', 1.5],
-      ...letters('QWERTYUIOP'),
-      ['BracketLeft', '['],
-      ['BracketRight', ']'],
-      ['Backslash', '\\', 1.5],
-    ],
-    [
-      ['CapsLock', 'caps', 1.75],
-      ...letters('ASDFGHJKL'),
-      ['Semicolon', ';'],
-      ['Quote', "'"],
-      ['Enter', '↩', 2.25],
-    ],
-    [
-      ['ShiftLeft', 'shift', 2.25],
-      ...letters('ZXCVBNM'),
-      ['Comma', ','],
-      ['Period', '.'],
-      ['Slash', '/'],
-      ['ShiftRight', 'shift', 2.75],
-    ],
-    [
-      ['ControlLeft', 'ctrl', 1.25],
-      ['AltLeft', 'alt', 1.25],
-      ['MetaLeft', '⌘', 1.25],
-      ['Space', '', 6.25],
-      ['MetaRight', '⌘'],
-      ['ArrowLeft', '←'],
-      ['ArrowUp', '↑'],
-      ['ArrowDown', '↓'],
-      ['ArrowRight', '→'],
-    ],
-  ]
-
   function error() {
     status.textContent = 'Audio unavailable. Try another switch or reload the page.'
   }
 
-  function press(code, source, audible = true) {
+  function press(code, source, audible = true, modifiers) {
     if (source !== 'preview' && source !== 'preview-shift') {
       if (sampling) stopPreview()
-      editor?.stopListening()
     }
     const button = keys.get(code)
     if (!button || held.has(source)) return
@@ -146,7 +96,7 @@ export function mountKeyboard({ loadMix, saveMix, onSwitch, createEditor }) {
     clearTimeout(returning.get(code))
     started.set(code, performance.now())
     button.classList.add('pressed')
-    if (audible) sound.play(code, 'down', 150).catch(error)
+    if (audible) sound.play(code, 'down', 150, modifiers).catch(error)
   }
 
   function release(source, audible = true) {
@@ -184,26 +134,22 @@ export function mountKeyboard({ loadMix, saveMix, onSwitch, createEditor }) {
         if (event.button !== 0) return
         event.preventDefault()
         button.setPointerCapture(event.pointerId)
-        editor?.begin(code, event)
         // A touch on the public keyboard might be the start of a scroll.
-        if (event.pointerType !== 'touch' || editor) press(code, event.pointerId)
+        if (event.pointerType !== 'touch') press(code, event.pointerId, true, event)
       }
       button.onpointerup =
         button.onpointercancel =
         button.onlostpointercapture =
           (event) => {
             if (event.type === 'pointerup' && event.pointerType === 'touch' && !held.has(event.pointerId)) {
-              press(code, button)
+              press(code, button, true, event)
               setTimeout(() => release(button), 95)
             }
             release(event.pointerId)
-            editor?.end(event)
           }
       button.onclick = (event) => {
         if (event.detail) return
-        editor?.begin(code, event)
-        editor?.end(event)
-        press(code, button)
+        press(code, button, true, event)
         setTimeout(() => release(button), 95)
       }
       line.append(button)
@@ -212,7 +158,7 @@ export function mountKeyboard({ loadMix, saveMix, onSwitch, createEditor }) {
   }
 
   document.addEventListener('keydown', (event) => {
-    if (event.isComposing || event.key === 'Escape' && editor && panel.inert) return
+    if (event.isComposing) return
     if (!panel.inert && event.key === 'Escape') {
       event.preventDefault()
       showVolume(false)
@@ -221,7 +167,7 @@ export function mountKeyboard({ loadMix, saveMix, onSwitch, createEditor }) {
     }
     // Track modifier keys independently, regardless of which one was pressed first.
     if (/^(Meta|Control|Alt|Shift)(Left|Right)$/.test(event.code)) {
-      if (!event.repeat) press(event.code, event.code)
+      if (!event.repeat) press(event.code, event.code, true, event)
       return
     }
     if (event.target.matches('select')) return
@@ -230,14 +176,13 @@ export function mountKeyboard({ loadMix, saveMix, onSwitch, createEditor }) {
     if (event.metaKey || event.ctrlKey || event.altKey) return
     if (event.code === 'Space') event.preventDefault()
     if (event.repeat) return
-    press(event.code, event.code)
+    press(event.code, event.code, true, event)
   })
   document.addEventListener('keyup', (event) => release(event.code))
   // Release the audio output when focus moves to another app.
   let park
   function leavePage() {
     stopPreview()
-    editor?.pausePreviews()
     clearTimeout(park)
     // Allow a short release to finish when focus moves to another pane.
     if (document.hidden) sound.suspend()
@@ -262,7 +207,6 @@ export function mountKeyboard({ loadMix, saveMix, onSwitch, createEditor }) {
   window.addEventListener('blur', () => {
     leavePage()
     held.clear()
-    editor?.cancelStroke()
     for (const timer of returning.values()) clearTimeout(timer)
     returning.clear()
     for (const button of keys.values()) button.classList.remove('pressed')
@@ -285,16 +229,11 @@ export function mountKeyboard({ loadMix, saveMix, onSwitch, createEditor }) {
     if (pointerSelection) select.blur()
     stopPreview()
     const next = select.value
-    if (editor?.busy) return editor.switchBase(next)
     const token = ++generation
     status.textContent = ''
     select.setAttribute('aria-busy', 'true')
     try {
-      if (editor) {
-        if (!await editor.switchBase(next)) return
-      } else {
-        await sound.setSwitch(next)
-      }
+      await sound.setSwitch(next)
       if (token !== generation) return
       active = next
       onSwitch?.(next)
@@ -329,7 +268,6 @@ export function mountKeyboard({ loadMix, saveMix, onSwitch, createEditor }) {
   }
 
   async function playSample() {
-    editor?.stopListening()
     sampling = true
     const token = ++playback
     try {
@@ -352,7 +290,6 @@ export function mountKeyboard({ loadMix, saveMix, onSwitch, createEditor }) {
     else void playSample()
   }
 
-  const editor = createEditor?.({ keys, select, sound, stopPreview, applyMix })
-  Promise.resolve(editor?.start()).then(() => sound.preload()).catch(error)
+  sound.preload().catch(error)
   requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('ready')))
 }

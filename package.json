@@ -1,6 +1,6 @@
 {
   "name": "clackety",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Mechanical keyboard sounds for the web, with lazy-loaded switches and no runtime dependencies.",
   "license": "MIT",
   "repository": "github:hunvreus/clackety",
@@ -30,6 +30,7 @@
     "build:desktop": "pnpm build && node scripts/desktop.js",
     "test:desktop": "pnpm build && node scripts/desktop.js --test-only",
     "archive:mac": "pnpm build && node scripts/desktop.js --archive",
+    "archive:store": "pnpm build && node scripts/desktop.js --app-store",
     "setup:mac": "node scripts/release-mac.js --setup",
     "check:mac": "node scripts/release-mac.js --check",
     "release:mac": "node scripts/release-mac.js",
@@ -52,6 +53,7 @@
     "basecoat-css": "1.4.5",
     "fflate": "^0.8.2",
     "lucide": "^1.91.0",
+    "marked": "18.4.4",
     "tailwindcss": "^4.3.5",
     "typescript": "~5.9.3",
     "vite": "^7.3.0"

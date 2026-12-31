@@ -1,3 +1,4 @@
+import { imports, selectKeyboard } from './layout-store.js'
 import { updateSettings } from './settings.js'
 import { updateToolbar } from './toolbar.js'
 import { all, asleep, preferences, patterns, siteFor } from './rules.js'
@@ -116,9 +117,9 @@ chrome.commands.onCommand.addListener(command => updateSettings(settings => {
   } else if (command === 'mouse') settings.mix = { ...settings.mix, mouse: !settings.mix?.mouse }
   else if (command === 'next' || command === 'previous') {
     const switches = [/* keyboards */]
-    const voices = settings.importName ? [...switches, 'imported'] : switches
+    const voices = [...switches, ...imports(settings).map(item => item.id)]
     const index = voices.indexOf(settings.voice)
-    settings.voice = voices[(index + (command === 'next' ? 1 : -1) + voices.length) % voices.length]
+    selectKeyboard(settings, voices[(index + (command === 'next' ? 1 : -1) + voices.length) % voices.length])
   } else return false
 }))
 

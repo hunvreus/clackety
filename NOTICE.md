@@ -10,11 +10,23 @@ Clackety uses recordings from [Thock Soundpacks](https://github.com/kamillobinsk
 | Josh Comeau, [Button Sounds](https://github.com/joshwcomeau/button-sounds) | LEOBOG Reaper and NuPhy Raspberry (split into single clips and converted to 16-bit) |
 | Freesound Community and Thomas Lai | Quirky Quack |
 
+## Return sounds
+
+The optional Return sounds use [CC0](https://creativecommons.org/publicdomain/zero/1.0/) recordings from Freesound. The high-quality previews were converted to mono 48 kHz PCM, filtered, trimmed, faded at the quiet ends and adjusted for level. Pop uses the first take.
+
+- Typewriter by [_stubb](https://freesound.org/people/_stubb/sounds/406243/)
+- Small bell by [Sadiquecat](https://freesound.org/people/Sadiquecat/sounds/801803/)
+- Glass by [LuttoAudio](https://freesound.org/people/LuttoAudio/sounds/170237/)
+- Ceramic by [OwlStorm](https://freesound.org/people/OwlStorm/sounds/209014/)
+- Woodblock by [calaudio](https://freesound.org/people/calaudio/sounds/53403/)
+- Kalimba by [foochie_foochie](https://freesound.org/people/foochie_foochie/sounds/331047/)
+- Pop by [LamaMakesMusic](https://freesound.org/people/LamaMakesMusic/sounds/411611/)
+
 ## Mouse
 
 Razer Orochi V2 left and right clicks by Sadiquecat, [CC0](https://creativecommons.org/publicdomain/zero/1.0/), from [Thock Soundpacks](https://github.com/kamillobinski/thock-soundpacks/tree/main/mouse/razer/sadiquecat/orochi_v2). The original archive is in `assets/orochi.zip`.
 
-Classic click uses [Kenney’s UI clicks](https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks). Middle button uses [Isaiah Odhner’s middle mouse click](https://opengameart.org/content/middle-mouse-click). Both pairs are CC0, sourced from [Tracky Mouse](https://github.com/1j01/tracky-mouse/tree/main/core/audio), mixed to mono, resampled and level adjusted.
+Classic click uses [Kenney’s UI clicks](https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks). Wheel click uses [Isaiah Odhner’s middle mouse click](https://opengameart.org/content/middle-mouse-click). Both pairs are CC0, sourced from [Tracky Mouse](https://github.com/1j01/tracky-mouse/tree/main/core/audio), mixed to mono, resampled and level adjusted.
 
 Logitech MX 620 uses [HunteR4708’s Mouse Click](https://freesound.org/people/HunteR4708/sounds/256455/). Logitech MX Master 3 uses [olehenriksen’s Computer Mouse Click Sound](https://freesound.org/people/olehenriksen/sounds/771250/). Both recordings are [CC0](https://creativecommons.org/publicdomain/zero/1.0/). The high-quality previews were split into individual presses and releases, trimmed, faded, converted to mono at 48 kHz and level matched. The Master 3 uses four takes across the two buttons.
 

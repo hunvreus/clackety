@@ -1,9 +1,9 @@
-import { mice } from './catalog.js'
-import { createPlayer, load, loadMouse } from './audio.js'
-import type { Decoded, Mix, Phase, Switch } from './audio.js'
+import { accents, mice } from './catalog.js'
+import { createPlayer, load, loadMouse, loadReturn } from './audio.js'
+import type { Decoded, Mix, Phase, PlaybackMix, Switch } from './audio.js'
 
-export { switches } from './audio.js'
-export type { Layout, Mix, Phase, SoundPack, Switch, SwitchName } from './audio.js'
+export { switches, returnSounds } from './audio.js'
+export type { Layout, Mix, Phase, ReturnSound, SoundPack, Switch, SwitchName } from './audio.js'
 
 export interface Options extends Partial<Mix> {
   target?: HTMLElement | Document | Window
@@ -16,6 +16,12 @@ export interface Options extends Partial<Mix> {
   pitch?: number
   /** Stereo width, 0–1. Default 0 (centered). */
   stereo?: number
+}
+
+type Modifiers = Partial<Pick<KeyboardEvent, 'shiftKey' | 'metaKey' | 'ctrlKey' | 'altKey'>>
+
+function shiftOnly(keys?: Modifiers) {
+  return !!keys?.shiftKey && !keys.ctrlKey && !keys.altKey && !keys.metaKey
 }
 
 export interface Keyboard {
@@ -39,7 +45,7 @@ export interface Keyboard {
   setOutputDevice(id: string): Promise<void>
   playMouse(button?: number, phase?: Phase, pan?: number): Promise<void>
   /** Play one sample. Optional maxDelay drops stale real-time input during device wake. */
-  play(code?: string, phase?: Phase, maxDelay?: number): Promise<void>
+  play(code?: string, phase?: Phase, maxDelay?: number, modifiers?: Modifiers): Promise<void>
   destroy(): Promise<void>
 }
 
@@ -50,17 +56,28 @@ function level(name: string, value: number, max = 1) {
   return value
 }
 
-const defaults: Mix = {
+const defaults: PlaybackMix = {
   pitch: 0.01, tone: 0, keyboardVolume: 1, releaseVolume: 0.75,
-  mouseSound: 'orochi', mouse: false, mouseVolume: 1, muteModifiers: false, soften: false, ding: false, muteMedia: false,
+  mouseSound: 'orochi', mouse: false, mouseVolume: 1, muteModifiers: false, soften: false, muteMedia: false,
+  returnSound: 'off', returnVolume: 0.75, shiftReturnOnly: false,
 }
 
-function resolveMix(previous: Mix, changes: Partial<Mix>): Mix {
+function resolveMix(previous: PlaybackMix, changes: Partial<Mix>): PlaybackMix {
   const next = { ...previous }
-  for (const key of Object.keys(defaults) as (keyof Mix)[]) {
+  if (changes.mouseReleaseVolume !== undefined) next.mouseReleaseVolume = level('mouseReleaseVolume', changes.mouseReleaseVolume, 2)
+  if (changes.ding !== undefined && changes.returnSound === undefined) {
+    if (typeof changes.ding !== 'boolean') throw new TypeError('Invalid ding')
+    next.returnSound = changes.ding ? 'typewriter' : 'off'
+  }
+  for (const key of Object.keys(defaults) as (keyof PlaybackMix)[]) {
     const value = changes[key]
     if (value === undefined) continue
+    if (key === 'mouseSound' && typeof value === 'function') {
+      next.mouseSound = value
+      continue
+    }
     if (typeof value !== typeof defaults[key]) throw new TypeError('Invalid ' + key)
+    if (key === 'returnSound' && value !== 'off' && !Object.hasOwn(accents, String(value))) throw new RangeError('Unknown Return sound')
     if (key === 'mouseSound' && !Object.hasOwn(mice, String(value))) throw new RangeError('Unknown mouse sound')
     if (typeof value === 'number') {
       if (key === 'tone') level(key, Math.abs(value), 12)
@@ -73,6 +90,8 @@ function resolveMix(previous: Mix, changes: Partial<Mix>): Mix {
 
 export function clackety(options: Options = {}): Keyboard {
   let mix = resolveMix(defaults, options)
+  let accent: AudioBuffer | undefined
+  let accentRequest: Promise<void> | undefined
   let mousePack: Decoded | undefined
   let mouseRequest: Promise<void> | undefined
   const buttons = new Set<number>()
@@ -185,6 +204,23 @@ export function clackety(options: Options = {}): Keyboard {
     return context
   }
 
+  function prepareReturn(ctx: AudioContext) {
+    if (mix.returnSound === 'off' || !mix.returnVolume || accent) return
+    if (accentRequest) return accentRequest
+    const request = loadReturn(ctx, mix.returnSound).then(pack => {
+      if (accentRequest === request) accent = pack.get('Enter')!.down[0]!.buffer
+    }).catch(() => {
+      // An unavailable extra must never silence typing. Allow retry on preload.
+    }).finally(() => {
+      if (accentRequest === request) accentRequest = undefined
+    })
+    return accentRequest = request
+  }
+
+  function includeReturn(code: string, shift: boolean) {
+    return (code === 'Enter' || code === 'NumpadEnter') && (!mix.shiftReturnOnly || shift)
+  }
+
   function prepareMouse(ctx: AudioContext) {
     if (mouseRequest) return mouseRequest
     const request = loadMouse(ctx, mix.mouseSound).then(result => {
@@ -223,7 +259,7 @@ export function clackety(options: Options = {}): Keyboard {
     void playMouse(button, down ? 'down' : 'up', 2 * clientX / window.innerWidth - 1).catch(() => {})
   }
 
-  async function preload(waitForMouse = true) {
+  async function preload(waitForExtras = true) {
     const ctx = audio()
     if (!pending) {
       const chosen = selection
@@ -245,12 +281,10 @@ export function clackety(options: Options = {}): Keyboard {
       pending = request
     }
     const request = pending
-    // Clicks are optional. A failed mouse pack must not silence typing.
-    // Callers that need explicit click errors can await preloadMouse().
-    if (mix.mouse && !mousePack) {
-      const clicks = prepareMouse(ctx).catch(() => {})
-      if (waitForMouse) await Promise.all([request, clicks])
-    }
+    // An unavailable optional recording must never silence typing.
+    const extra = prepareReturn(ctx)
+    const clicks = mix.mouse && !mousePack ? prepareMouse(ctx).catch(() => {}) : undefined
+    if (waitForExtras) await Promise.all([request, clicks, extra])
     return request
   }
 
@@ -266,8 +300,10 @@ export function clackety(options: Options = {}): Keyboard {
     resuming.clear()
   }
 
-  function press(code: string) {
-    if (!muted() && pack && player?.play(pack, code, 'down')) pressed.set(code, pack)
+  function press(code: string, shift: boolean) {
+    if (muted() || !pack) return
+    if (player?.play(pack, code, 'down', undefined, includeReturn(code, shift) ? accent : undefined))
+      pressed.set(code, pack)
   }
 
   function release(code: string, composing = false) {
@@ -283,8 +319,9 @@ export function clackety(options: Options = {}): Keyboard {
     if (event.type === 'keydown') {
       if (!code || repeat || isComposing || pressed.has(code) || (waiting && !waiting.released)) return
       if (waiting) resuming.delete(code)
+      const shift = shiftOnly(event as KeyboardEvent)
       if (context?.state === 'running') {
-        press(code)
+        press(code, shift)
       } else if (context && context.state !== 'closed') {
         const tap = { started: performance.now(), released: false }
         resuming.set(code, tap)
@@ -293,7 +330,7 @@ export function clackety(options: Options = {}): Keyboard {
           resuming.delete(code)
           // Keep a quick tap across device wake, discard stale queued input.
           if (performance.now() - tap.started > 150 || context?.state !== 'running') return
-          press(code)
+          press(code, shift)
           if (tap.released) release(code)
         }, () => {
           if (resuming.get(code) === tap) resuming.delete(code)
@@ -390,6 +427,7 @@ export function clackety(options: Options = {}): Keyboard {
     },
     setMix(changes) {
       const next = resolveMix(mix, changes)
+      if (mix.returnSound !== next.returnSound) accent = accentRequest = undefined
       if (mix.mouseSound !== next.mouseSound) {
         mousePack = undefined
         mouseRequest = undefined
@@ -399,6 +437,7 @@ export function clackety(options: Options = {}): Keyboard {
       if (!mix.mouse) buttons.clear()
       if (context && !destroyed) {
         watchMedia()
+        void prepareReturn(context)
         if (mix.mouse) void prepareMouse(context).catch(() => {})
       }
       player?.setMix(mix)
@@ -412,20 +451,23 @@ export function clackety(options: Options = {}): Keyboard {
       volume = level('volume', value, 2)
       applyVolume()
     },
-    async play(code = 'Space', phase = 'down', maxDelay = Infinity) {
+    async play(code = 'Space', phase = 'down', maxDelay = Infinity, modifiers) {
       const ctx = audio()
       const current = player
       if (!current || muted()) return
-      if (pack && pending && ctx.state === 'running' && active === pending) {
-        current.play(pack, code, phase)
+      // Intentional previews can wait for a cold recording. Never delay live typing.
+      const enter = phase === 'down' && includeReturn(code, shiftOnly(modifiers))
+      const extra = enter && maxDelay === Infinity ? prepareReturn(ctx) : undefined
+      if (!extra && pack && pending && ctx.state === 'running' && active === pending) {
+        current.play(pack, code, phase, undefined, enter ? accent : undefined)
         return
       }
       const start = performance.now()
       const ready = preload(false)
       const request = pending
-      await Promise.all([ready, ctx.state !== 'running' && ctx.state !== 'closed' && ctx.resume()])
+      await Promise.all([ready, extra, ctx.state !== 'running' && ctx.state !== 'closed' && ctx.resume()])
       if (performance.now() - start <= maxDelay && !muted() && current === player && request === pending && pack && ctx.state === 'running') {
-        current.play(pack, code, phase)
+        current.play(pack, code, phase, undefined, enter ? accent : undefined)
       }
     },
     async destroy() {
@@ -433,6 +475,7 @@ export function clackety(options: Options = {}): Keyboard {
       destroyed = true
       mediaEvents?.abort()
       media.clear()
+      accent = accentRequest = undefined
       mousePack = undefined
       disable()
       pending = undefined

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>__TITLE__ | Clackety</title>
+  <meta name="description" content="__DESCRIPTION__">
+  <link rel="canonical" href="https://clackety.dev/__PATH__">
+  <link rel="alternate" type="text/markdown" href="https://clackety.dev/__PATH__.md">
+  <link rel="describedby" type="text/plain" href="https://clackety.dev/llms.txt">
+  <link rel="icon" href="/mark.svg">
+  <style>
+    @font-face{font-family:Instrument;src:url(/fonts/instrument-serif.woff2) format("woff2");font-display:swap}
+    @font-face{font-family:Source;src:url(/fonts/source-sans.woff2) format("woff2");font-weight:200 900;font-display:swap}
+    :root{--paper:#f7f2e8;--ink:#24221d;--accent:#a53908;--rule:#cabfb0}
+    @media(prefers-color-scheme:dark){:root{--paper:#1c1b19;--ink:#f6efdf;--accent:#ff925b;--rule:#59534b}}
+    body{max-width:47rem;margin:auto;padding:0 6% 5rem;background:var(--paper);color:var(--ink);font:1.125rem/1.5 Source,system-ui,sans-serif;overflow-wrap:anywhere}
+    header,nav{display:flex;align-items:center;gap:1.25rem}
+    header{justify-content:space-between;padding:1.5rem 0 1rem;border-bottom:3px double}
+    nav{font-size:1rem;font-weight:650}
+    a{color:inherit;text-decoration-thickness:1px;text-underline-offset:.18em}
+    header a{text-decoration:none}
+    .privacy a[href="/privacy"],.support a[href="/support"],a:hover,a:focus-visible{color:var(--accent)}
+    a:focus-visible{outline:2px solid;outline-offset:.25rem}
+    header>a,h1,h2{font:normal 2.55rem/1.04 Instrument,Georgia,serif;letter-spacing:-.03em}
+    h1{font-size:clamp(3rem,9vw,5rem);margin:clamp(2rem,6vw,3.6rem) 0 1rem}
+    h2{margin:2.4rem 0 1.1rem;padding-top:1.8rem;border-top:1px solid var(--rule)}
+    h3{font-size:1.3rem;line-height:1.25;margin:1.7rem 0 .5rem}
+    h3+p{margin-top:0} p,li{margin:.85rem 0}
+    ul,ol{padding-left:1.25rem}
+    li::marker{color:var(--accent);font-weight:700}
+    code{font-size:.86em}
+    :target{scroll-margin-top:1rem}
+    @media(max-width:440px){nav{gap:.85rem}body{font-size:1.05rem}header>a,h2{font-size:2.15rem}}
+  </style>
+</head>
+<body class="__PATH__">
+  <header>
+    <a href="/">Clackety</a>
+    <nav aria-label="Help and policies"><a href="/support">Support</a><a href="/privacy">Privacy</a></nav>
+  </header>
+  <main>
+    <!-- content -->
+  </main>
+</body>
+</html>
