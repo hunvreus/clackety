@@ -21,6 +21,41 @@
   font-display: swap;
 }
 
+/* Size the system fallbacks like the web fonts, so text stays put when they swap. */
+@font-face {
+  font-family: 'Instrument Serif Fallback';
+  src: local('Times New Roman');
+  size-adjust: 81.4%;
+  ascent-override: 121.7%;
+  descent-override: 38.1%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Instrument Serif Fallback';
+  src: local('Times New Roman Italic'), local('TimesNewRomanPS-ItalicMT');
+  font-style: italic;
+  size-adjust: 88%;
+  ascent-override: 112.5%;
+  descent-override: 35.2%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'EB Garamond Fallback';
+  src: local('Georgia');
+  size-adjust: 86.3%;
+  ascent-override: 117.1%;
+  descent-override: 34.8%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Source Sans 3 Fallback';
+  src: local('Arial');
+  size-adjust: 93.4%;
+  ascent-override: 109.3%;
+  descent-override: 42.8%;
+  line-gap-override: 0%;
+}
+
 :root {
   color-scheme: light;
   --rule: 3px double var(--foreground);
@@ -32,7 +67,7 @@
   --border: var(--input);
   --ring: #be420a;
   --muted: #ede5d6;
-  font-family: 'Source Sans 3', Arial, sans-serif;
+  font-family: 'Source Sans 3', 'Source Sans 3 Fallback', Arial, sans-serif;
 }
 body {
   width: min(92%, 940px);
@@ -97,7 +132,7 @@ header {
 .brand {
   margin-right: auto;
   font:
-    40px/1 'Instrument Serif',
+    40px/1 'Instrument Serif', 'Instrument Serif Fallback',
     serif;
   letter-spacing: -0.045em;
 }
@@ -112,7 +147,7 @@ header {
 h1,
 h2 {
   font:
-    400 clamp(62px, min(9vw, 11.3vh), 96px) / 0.91 'Instrument Serif',
+    400 clamp(62px, min(9vw, 11.3vh), 96px) / 0.91 'Instrument Serif', 'Instrument Serif Fallback',
     serif;
   letter-spacing: -0.038em;
 }
@@ -126,7 +161,7 @@ h2 i {
 header p,
 .feature p {
   font:
-    400 21px/1.25 'EB Garamond',
+    400 21px/1.25 'EB Garamond', 'EB Garamond Fallback',
     Georgia,
     serif;
   margin-top: 20px;
@@ -198,12 +233,12 @@ header p {
   );
   transform: rotate(11deg);
   font:
-    bold clamp(13px, 1.8vw, 18px) / 1 'Source Sans 3',
+    bold clamp(13px, 1.8vw, 18px) / 1 'Source Sans 3', 'Source Sans 3 Fallback',
     sans-serif;
 }
 .seal span {
   font:
-    italic 400 clamp(36px, 4.6vw, 50px) / 1 'Instrument Serif',
+    italic 400 clamp(36px, 4.6vw, 50px) / 1 'Instrument Serif', 'Instrument Serif Fallback',
     serif;
   letter-spacing: -0.04em;
 }
@@ -346,6 +381,9 @@ header p {
 }
 #keys {
   --gap: 0.29cqw;
+  --key: 6.5cqw;
+  /* Hold the space for five rows until the script adds them. */
+  min-height: calc(5 * var(--key) + 4 * var(--gap) + 1.68cqw);
   display: grid;
   gap: var(--gap);
   padding: 0.84cqw;
@@ -369,7 +407,7 @@ header p {
   --bottom: #98734e;
   position: relative;
   min-width: 0;
-  height: 6.5cqw;
+  height: var(--key);
   border-radius: 0.83cqw;
   overflow: hidden;
   background: #392b1e;
@@ -728,7 +766,7 @@ footer {
 }
 footer span {
   font:
-    400 19px/1.25 'EB Garamond',
+    400 19px/1.25 'EB Garamond', 'EB Garamond Fallback',
     Georgia,
     serif;
 }
@@ -816,8 +854,8 @@ footer a:is(:hover, :focus-visible) {
     border: none;
   }
 
-  .board .key {
-    height: 8.2cqw;
+  #keys {
+    --key: 8.2cqw;
   }
   .board .face {
     font-size: 2.8cqw;
@@ -832,6 +870,10 @@ footer a:is(:hover, :focus-visible) {
   }
 }
 @media (max-width: 460px) {
+  /* Widen the board so its keys meet the 24px touch target spacing on common phones. */
+  .board {
+    margin-inline: -2vw;
+  }
   .brand {
     font-size: 30px;
   }
